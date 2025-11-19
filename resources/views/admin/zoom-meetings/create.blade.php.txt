@@ -1,0 +1,89 @@
+@extends('layouts.admin')
+
+@section('content')
+    <div class="container-fluid">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Schedule Zoom Meeting</h1>
+            <a href="{{ route('admin.zoom-meetings.index') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Back to List
+            </a>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <form action="{{ route('admin.zoom-meetings.store') }}" method="POST">
+                    @csrf
+                    
+                    <div class="mb-3">
+                        <label for="class_schedule_id" class="form-label">Select Class</label>
+                        <select class="form-select @error('class_schedule_id') is-invalid @enderror" 
+                                id="class_schedule_id" name="class_schedule_id" required>
+                            <option value="">Select a class</option>
+                            @foreach($schedules as $schedule)
+                                <option value="{{ $schedule->id }}" 
+                                    {{ old('class_schedule_id') == $schedule->id ? 'selected' : '' }}>
+                                    {{ $schedule->yogaClass->name }} - 
+                                    {{ $schedule->start_time->format('M d, Y H:i') }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('class_schedule_id')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="topic" class="form-label">Meeting Topic</label>
+                        <input type="text" 
+                               class="form-control @error('topic') is-invalid @enderror" 
+                               id="topic" 
+                               name="topic" 
+                               value="{{ old('topic') }}"
+                               required>
+                        @error('topic')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="start_time" class="form-label">Start Time</label>
+                                <input type="datetime-local" 
+                                       class="form-control @error('start_time') is-invalid @enderror" 
+                                       id="start_time" 
+                                       name="start_time" 
+                                       value="{{ old('start_time') }}"
+                                       required>
+                                @error('start_time')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="duration" class="form-label">Duration (minutes)</label>
+                                <input type="number" 
+                                       class="form-control @error('duration') is-invalid @enderror" 
+                                       id="duration" 
+                                       name="duration" 
+                                       value="{{ old('duration', 60) }}"
+                                       min="1"
+                                       required>
+                                @error('duration')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-calendar-plus"></i> Schedule Meeting
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+@endsection
