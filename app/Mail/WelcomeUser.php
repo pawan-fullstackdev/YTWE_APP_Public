@@ -15,23 +15,15 @@ class WelcomeUser extends Mailable
     use Queueable, SerializesModels;
 
     public $user;
-    public $password;
     public $verificationUrl;
 
     /**
      * Create a new message instance.
      */
-    public function __construct(User $user, string $password)
+    public function __construct(User $user, string $verificationUrl)
     {
         $this->user = $user;
-        $this->password = $password;
-        
-        // Generate verification URL
-        $this->verificationUrl = URL::temporarySignedRoute(
-            'verification.verify',
-            now()->addHours(48),
-            ['id' => $user->id, 'hash' => sha1($user->email)]
-        );
+        $this->verificationUrl = $verificationUrl;
     }
 
     /**

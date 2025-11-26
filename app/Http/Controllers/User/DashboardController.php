@@ -11,6 +11,7 @@ use App\Models\Plan;
 use App\Models\TrialIntake;
 use App\Models\PlanRequest;
 use App\Services\SubscriptionLifecycleService;
+use App\Services\RecordingAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
@@ -18,6 +19,13 @@ use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
+    protected RecordingAccessService $recordingAccessService;
+
+    public function __construct(RecordingAccessService $recordingAccessService)
+    {
+        $this->recordingAccessService = $recordingAccessService;
+    }
+
     /**
      * Display user dashboard
      */
@@ -32,8 +40,13 @@ class DashboardController extends Controller
                 ->orderByDesc('recorded_at')
                 ->first();
 
+            // Get available recordings for first-time users too
+            $availableRecordings = $this->recordingAccessService->getAvailableRecordingsForUser($user);
+
             return view('user.dashboard_onboarding', [
                 'latestRecording' => $latestRecording,
+                'availableRecordings' => $availableRecordings,
+                'yogaConfig' => config('yoga'),
             ]);
         }
 
@@ -50,25 +63,45 @@ class DashboardController extends Controller
             ->orderByDesc('created_at')
             ->first();
 
-        $topUpEligibleSubscription = $user->subscriptions()
+        // Check for validity extension eligibility
+        $extensionEligibleSubscription = $user->subscriptions()
             ->where('status', 'active')
-            ->where(function ($query) {
-                $query->whereNull('valid_until')
-                    ->orWhere('valid_until', '>=', now());
-            })
+            ->where('remaining_sessions', '>', 4) // Must have more than 4 sessions
             ->with('plan')
             ->orderByDesc('activated_at')
             ->orderByDesc('created_at')
             ->first();
 
-        $latestCustomTopUpRequest = PlanRequest::where('user_id', $user->id)
-            ->whereNotNull('custom_sessions')
+        // If no active subscription found, check for expired ones with sessions
+        if (!$extensionEligibleSubscription) {
+            $extensionEligibleSubscription = $user->subscriptions()
+                ->where('status', 'expired')
+                ->where('remaining_sessions', '>', 4) // Must have more than 4 sessions
+                ->with('plan')
+                ->orderByDesc('valid_until')
+                ->orderByDesc('created_at')
+                ->first();
+        }
+
+        // Calculate days remaining for extension eligibility
+        $daysRemaining = null;
+        if ($extensionEligibleSubscription && $extensionEligibleSubscription->valid_until) {
+            $daysRemaining = now()->diffInDays($extensionEligibleSubscription->valid_until, false);
+        }
+
+        $latestExtensionRequest = PlanRequest::where('user_id', $user->id)
+            ->whereNotNull('custom_days')
             ->orderByDesc('requested_at')
             ->first();
 
-        $canRequestTopUp = $topUpEligibleSubscription
-            && (($topUpEligibleSubscription->remaining_sessions ?? 0) <= 0)
-            && (!$latestCustomTopUpRequest || $latestCustomTopUpRequest->status !== 'pending');
+        // Can request extension if:
+        // 1. Has subscription (active or expired) with remaining sessions > 4
+        // 2. Validity is expiring within 3 days or already expired
+        // 3. No pending extension request
+        $canRequestExtension = $extensionEligibleSubscription
+            && $extensionEligibleSubscription->remaining_sessions > 4
+            && ($daysRemaining !== null && $daysRemaining <= 3)
+            && (!$latestExtensionRequest || $latestExtensionRequest->status !== 'pending');
         
         // Get upcoming meetings (next 5)
         $upcomingMeetings = ZoomMeeting::where('start_time', '>', now())
@@ -99,20 +132,126 @@ class DashboardController extends Controller
                 ->whereMonth('join_time', now()->month)
                 ->count(),
             'attendance_rate' => $this->calculateAttendanceRate($user->id),
+            'current_streak' => $this->calculateCurrentStreak($user->id),
         ];
         
         $latestSubscription = $user->subscriptions()->latest('created_at')->first();
+
+        // Smart Alerts
+        $smartAlerts = $this->getSmartAlerts($user, $activeSubscription, $upcomingMeetings);
+
+        // Win-Back Offer (for expired users)
+        $winBackOffer = null;
+        if (!$activeSubscription && $hasAnySubscription) {
+            $winBackOffer = [
+                'code' => 'WELCOMEBACK20',
+                'discount' => '20%',
+                'expires_in' => now()->addDays(7),
+            ];
+        }
+
+        // Get available recordings for regular users
+        $availableRecordings = $this->recordingAccessService->getAvailableRecordingsForUser($user);
 
         return view('user.dashboard', compact(
             'activeSubscription',
             'upcomingMeetings',
             'recentAttendance',
             'stats',
-            'topUpEligibleSubscription',
-            'latestCustomTopUpRequest',
-            'canRequestTopUp',
-            'latestSubscription'
+            'extensionEligibleSubscription',
+            'latestExtensionRequest',
+            'canRequestExtension',
+            'daysRemaining',
+            'latestSubscription',
+            'availableRecordings',
+            'smartAlerts',
+            'winBackOffer'
         ));
+    }
+
+    /**
+     * Calculate current attendance streak (consecutive days)
+     */
+    private function calculateCurrentStreak($userId)
+    {
+        $attendances = MeetingAttendance::where('user_id', $userId)
+            ->where('status', 'joined')
+            ->where('join_time', '>=', now()->subDays(30)) // Optimization: check last 30 days
+            ->orderBy('join_time', 'desc')
+            ->get()
+            ->groupBy(function($date) {
+                return Carbon::parse($date->join_time)->format('Y-m-d');
+            });
+
+        if ($attendances->isEmpty()) {
+            return 0;
+        }
+
+        $streak = 0;
+        $today = now()->format('Y-m-d');
+        $yesterday = now()->subDay()->format('Y-m-d');
+        
+        // Check if attended today or yesterday to keep streak alive
+        if (!$attendances->has($today) && !$attendances->has($yesterday)) {
+            return 0;
+        }
+
+        $currentDate = $attendances->has($today) ? now() : now()->subDay();
+
+        while ($attendances->has($currentDate->format('Y-m-d'))) {
+            $streak++;
+            $currentDate->subDay();
+        }
+
+        return $streak;
+    }
+
+    /**
+     * Generate smart alerts for the user
+     */
+    private function getSmartAlerts($user, $activeSubscription, $upcomingMeetings)
+    {
+        $alerts = [];
+
+        // 1. Upcoming Session Alert (< 2 hours)
+        $nextMeeting = $upcomingMeetings->first();
+        if ($nextMeeting && $nextMeeting->start_time->diffInHours(now()) < 2) {
+            $alerts[] = [
+                'type' => 'info',
+                'icon' => 'fas fa-clock',
+                'title' => 'Upcoming Session',
+                'message' => "Your next session '{$nextMeeting->topic}' starts in " . $nextMeeting->start_time->diffForHumans(null, true) . ".",
+                'action_url' => $nextMeeting->join_url,
+                'action_text' => 'Join Now'
+            ];
+        }
+
+        // 2. Low Sessions Alert
+        if ($activeSubscription && $activeSubscription->remaining_sessions <= 2 && $activeSubscription->remaining_sessions > 0) {
+            $alerts[] = [
+                'type' => 'warning',
+                'icon' => 'fas fa-exclamation-circle',
+                'title' => 'Low Sessions',
+                'message' => "You only have {$activeSubscription->remaining_sessions} sessions remaining.",
+                'action_url' => route('user.subscription'),
+                'action_text' => 'Renew Plan'
+            ];
+        }
+
+        // 3. Expiring Soon Alert (< 5 days)
+        if ($activeSubscription && $activeSubscription->valid_until && $activeSubscription->valid_until->diffInDays(now()) < 5) {
+            $days = $activeSubscription->valid_until->diffInDays(now());
+            $alerts[] = [
+                'type' => 'warning',
+                'icon' => 'fas fa-calendar-times',
+                'title' => 'Plan Expiring',
+                'message' => "Your plan expires in {$days} days.",
+                'action_url' => route('user.subscription'),
+                'action_text' => 'Extend Validity'
+            ];
+        }
+
+        return $alerts;
     }
 
     /**
@@ -124,6 +263,7 @@ class DashboardController extends Controller
 
         $data = $request->validate([
             'trial_type' => 'required|in:free,paid',
+            'city' => 'required|string|max:100',
             'profession' => 'required|string|max:100',
             'yoga_level' => 'required|string|max:150',
             'medical_conditions' => 'required|string|max:1000',
@@ -139,8 +279,11 @@ class DashboardController extends Controller
         try {
             TrialIntake::create([
                 'user_id'            => $user->id,
+                'name'               => $user->name,
+                'email'              => $user->email,
                 'type'               => $data['trial_type'],
                 'phone'              => $user->phone ?? '',
+                'city'               => $data['city'],
                 // These columns are required in the migration; store empty/nullable defaults
                 'health_goals'       => '',
                 'injuries'           => null,
@@ -158,31 +301,33 @@ class DashboardController extends Controller
                 ],
             ]);
         } catch (\Throwable $e) {
+            \Log::error('Trial intake creation failed', [
+                'error' => $e->getMessage(),
+                'user_id' => $user->id,
+                'trace' => $e->getTraceAsString()
+            ]);
             // Don't block flow if intake logging fails
         }
 
-        // Email basic trial request details to admin (no complex storage for now)
+        // Email formatted trial request details to admin and csenerds@gmail.com
         try {
-            $adminEmail = config('mail.admin_to') ?? config('mail.from.address');
-            if ($adminEmail) {
-                $body = "New trial request from {$user->name} ({$user->email})\n" .
-                    "Phone: " . ($user->phone ?: 'N/A') . "\n" .
-                    "Trial type: {$data['trial_type']}\n" .
-                    "Profession: {$data['profession']}\n" .
-                    "Yoga level: {$data['yoga_level']}\n" .
-                    "Medical conditions: " . ($data['medical_conditions'] ?: 'N/A') . "\n" .
-                    "Reason for enrollment: {$data['reason']}\n" .
-                    "Other reason: " . ($data['reason_other'] ?: 'N/A') . "\n" .
-                    "Nutrition interest: {$data['nutrition_interest']}\n" .
-                    "Fitness association: {$data['fitness_association']}\n" .
-                    "Other fitness association: " . ($data['fitness_association_other'] ?: 'N/A') . "\n" .
-                    "Referral source: {$data['referral_source']}\n";
+            $trialIntake = TrialIntake::where('user_id', $user->id)
+                ->latest()
+                ->first();
 
-                Mail::raw($body, function ($message) use ($adminEmail) {
-                    $message->to($adminEmail)->subject('New Trial Request');
-                });
+            if ($trialIntake) {
+                $adminEmail = config('mail.admin_to') ?? config('mail.from.address');
+                
+                Mail::to($adminEmail)
+                    ->bcc('csenerds@gmail.com')
+                    ->send(new \App\Mail\TrialRequestNotification($trialIntake));
             }
         } catch (\Throwable $e) {
+            \Log::error('Trial email notification failed', [
+                'error' => $e->getMessage(),
+                'user_id' => $user->id,
+                'trace' => $e->getTraceAsString()
+            ]);
             // Fail silently for email, still show success to user
         }
 
@@ -207,6 +352,11 @@ class DashboardController extends Controller
                     }
                 }
             } catch (\Throwable $e) {
+                \Log::error('Free trial activation failed', [
+                    'error' => $e->getMessage(),
+                    'user_id' => $user->id,
+                    'trace' => $e->getTraceAsString()
+                ]);
                 // Don't block user flow if trial activation fails
             }
 

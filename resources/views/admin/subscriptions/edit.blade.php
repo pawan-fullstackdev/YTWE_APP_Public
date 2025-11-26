@@ -35,7 +35,7 @@
                 <!-- Plan -->
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Plan</label>
-                    <select name="plan_id" id="planSelectEdit" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 transition">
+                    <select id="planSelectEdit" class="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-100 cursor-not-allowed" disabled>
                         @foreach($plans as $plan)
                             <option value="{{ $plan->id }}"
                                 data-sessions="{{ $plan->sessions }}"
@@ -45,6 +45,7 @@
                             </option>
                         @endforeach
                     </select>
+                    <input type="hidden" name="plan_id" value="{{ $subscription->plan_id }}">
                 </div>
 
                 <!-- Remaining Sessions -->

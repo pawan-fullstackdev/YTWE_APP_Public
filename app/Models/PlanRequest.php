@@ -20,12 +20,14 @@ class PlanRequest extends Model
         'processed_at',
         'processed_by',
         'custom_sessions',
+        'custom_days',
     ];
 
     protected $casts = [
         'requested_at' => 'datetime',
         'processed_at' => 'datetime',
         'custom_sessions' => 'integer',
+        'custom_days' => 'integer',
     ];
 
     /**
@@ -84,5 +86,10 @@ class PlanRequest extends Model
     public function isCustomTopUp(): bool
     {
         return !is_null($this->custom_sessions);
+    }
+
+    public function isValidityExtension(): bool
+    {
+        return !is_null($this->custom_days);
     }
 }

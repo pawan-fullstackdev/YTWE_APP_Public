@@ -107,7 +107,7 @@
         <aside class="sidebar" :class="{ 'show': sidebarOpen }" id="sidebar">
             
             <!-- Logo -->
-            <div class="p-6 border-b border-red-700 flex-shrink-0 min-h-[120px] flex items-center">
+            <div class="p-6 border-b border-red-700 flex-shrink-0 min-h-[120px] flex items-center justify-between">
                 <a href="{{ route('user.dashboard') }}" class="flex items-center space-x-3 hover:opacity-90 transition w-full">
                     @php
                         $logoPath = 'storage/YTWP-Logo.webp';
@@ -126,6 +126,10 @@
                         <p class="text-xs text-red-200">With Prachi</p>
                     </div>
                 </a>
+                <!-- Mobile Close Button -->
+                <button @click="sidebarOpen = false" class="lg:hidden text-white hover:text-red-200 focus:outline-none ml-2">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
             </div>
 
             <!-- Navigation -->
@@ -334,17 +338,19 @@
                 <div class="space-y-6">
                     <!-- Onboarding Banner -->
                     @php
-                        $shouldShowBanner = !$hasActiveSubscription || $notice['is_out_of_sessions'];
+                        $shouldShowBanner = !$hasActiveSubscription || $notice['is_out_of_sessions'] || ($notice['banner_variant'] === 'expiring-soon');
                         $bannerIcon = match($notice['banner_variant']) {
                             'welcome' => 'fa-hands-praying',
                             'out-of-sessions' => 'fa-layer-group',
                             'expired' => 'fa-hourglass-end',
+                            'expiring-soon' => 'fa-calendar-exclamation',
                             default => 'fa-exclamation-circle',
                         };
                         $bannerGradient = match($notice['banner_variant']) {
                             'welcome' => 'from-red-500 to-red-600',
                             'out-of-sessions' => 'from-orange-500 to-red-600',
                             'expired' => 'from-red-700 to-red-800',
+                            'expiring-soon' => 'from-yellow-500 to-orange-600',
                             default => 'from-red-600 to-red-700',
                         };
                     @endphp
@@ -379,6 +385,9 @@
                                                     break;
                                                 case 'open_topup_modal':
                                                     $attributesArray = ['href' => '#', 'data-trigger-topup-modal' => 'true'];
+                                                    break;
+                                                case 'open_extension_modal':
+                                                    $attributesArray = ['href' => '#', 'data-trigger-extension-modal' => 'true'];
                                                     break;
                                                 case 'renew_last_plan':
                                                     $attributesArray = ['href' => '#', 'data-trigger-renew-last-plan' => 'true'];
@@ -476,138 +485,177 @@
             });
          "
          x-show="open" x-cloak
-         class="fixed inset-0 z-50 flex items-center justify-center">
-        <div class="absolute inset-0 bg-black bg-opacity-50" @click="open = false"></div>
-        <div class="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full mx-4 md:max-w-xl border border-gray-100">
-            <div class="p-6">
-            <div class="flex items-start justify-between mb-3">
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+        
+        {{-- Backdrop --}}
+        <div class="absolute inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity" 
+             x-show="open" 
+             x-transition.opacity
+             @click="open = false"></div>
+
+        {{-- Modal Content --}}
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-gray-100 overflow-hidden transform transition-all"
+             x-show="open"
+             x-transition:enter="ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+             x-transition:leave="ease-in duration-200"
+             x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+             x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
+            
+            {{-- Header --}}
+            <div class="bg-gradient-to-r from-rose-50 to-white px-6 py-5 border-b border-rose-100 flex items-center justify-between">
                 <div>
-                    <h3 class="text-lg font-semibold text-gray-800 flex items-center">
-                        <i class="fas fa-notes-medical text-red-600 mr-2"></i>
-                        Trial Details Form
+                    <h3 class="text-xl font-bold text-gray-900 flex items-center gap-2">
+                        <i class="fas fa-leaf text-rose-500"></i>
+                        Start Your Trial
                     </h3>
-                    <p class="mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full bg-red-50 text-[11px] font-medium text-red-700 border border-red-100">
-                        This form is required only once for your trial activation.
-                    </p>
+                    <p class="text-xs text-rose-600 font-medium mt-1">One-time setup for your wellness journey</p>
                 </div>
-                <button type="button" @click="open = false" class="text-gray-400 hover:text-gray-600 ml-4">
+                <button type="button" @click="open = false" class="w-8 h-8 rounded-full bg-white text-gray-400 hover:text-gray-600 hover:bg-gray-50 flex items-center justify-center transition shadow-sm border border-gray-100">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
-            <p class="text-xs text-gray-600 mb-4">Please share a few basic details so we can understand your background and tailor your trial experience accordingly.</p>
 
-            <form method="POST" action="{{ route('user.trial.request') }}" class="flex flex-col space-y-4">
-                @csrf
-                <div class="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Choose Trial Option</label>
-                    <div class="grid grid-cols-1 gap-2 text-xs">
-                        <label class="flex items-center space-x-2 p-2 border rounded-lg cursor-pointer hover:bg-gray-50">
-                            <input type="radio" name="trial_type" value="free" class="text-red-600" checked>
-                            <span>
-                                <span class="font-semibold text-gray-800">Free Trial (1 Session, 7 Days)</span>
-                                <span class="block text-gray-500">Best to quickly experience the class before choosing a plan.</span>
-                            </span>
-                        </label>
-                        <label class="flex items-center space-x-2 p-2 border rounded-lg cursor-pointer hover:bg-gray-50">
-                            <input type="radio" name="trial_type" value="paid" class="text-red-600">
-                            <span>
-                                <span class="font-semibold text-gray-800">3-Session Trial (7 Days) – ₹99</span>
-                                <span class="block text-gray-500">Perfect if you want a slightly longer experience before a full plan.</span>
-                            </span>
-                        </label>
+            <div class="p-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
+                <form method="POST" action="{{ route('user.trial.request') }}" class="space-y-5">
+                    @csrf
+                    
+                    {{-- Trial Type Selection --}}
+                    <div class="space-y-3">
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider">Choose Your Plan</label>
+                        <div class="grid grid-cols-1 gap-3">
+                            <label class="relative flex items-start p-4 border-2 rounded-xl cursor-pointer hover:bg-rose-50/50 transition group has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50">
+                                <input type="radio" name="trial_type" value="free" class="peer sr-only" checked>
+                                <div class="flex-1">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="font-bold text-gray-900 peer-checked:text-rose-700">Free Trial Class</span>
+                                        <span class="px-2 py-1 bg-green-100 text-green-700 text-[10px] font-bold uppercase rounded-full">Popular</span>
+                                    </div>
+                                    <p class="text-xs text-gray-500 leading-relaxed">Experience one live session completely free. No credit card required.</p>
+                                </div>
+                                <div class="w-5 h-5 rounded-full border-2 border-gray-300 ml-4 peer-checked:border-rose-500 peer-checked:bg-rose-500 flex items-center justify-center transition-colors">
+                                    <div class="w-2 h-2 bg-white rounded-full opacity-0 peer-checked:opacity-100"></div>
+                                </div>
+                            </label>
+
+                            <label class="relative flex items-start p-4 border-2 rounded-xl cursor-pointer hover:bg-rose-50/50 transition group has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50">
+                                <input type="radio" name="trial_type" value="paid" class="peer sr-only">
+                                <div class="flex-1">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="font-bold text-gray-900 peer-checked:text-rose-700">3-Session Mini Pack</span>
+                                        <span class="font-bold text-gray-900">₹99</span>
+                                    </div>
+                                    <p class="text-xs text-gray-500 leading-relaxed">Get a full week of practice (3 sessions) to really feel the benefits.</p>
+                                </div>
+                                <div class="w-5 h-5 rounded-full border-2 border-gray-300 ml-4 peer-checked:border-rose-500 peer-checked:bg-rose-500 flex items-center justify-center transition-colors">
+                                    <div class="w-2 h-2 bg-white rounded-full opacity-0 peer-checked:opacity-100"></div>
+                                </div>
+                            </label>
+                        </div>
                     </div>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Profession<span class="text-red-500"> *</span></label>
-                    <select name="profession" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent" required>
-                        <option value="">Choose</option>
-                        <option value="House maker">House maker</option>
-                        <option value="Corporate Job">Corporate Job</option>
-                        <option value="Self Employed">Self Employed</option>
-                        <option value="Government Service">Government Service</option>
-                        <option value="Student">Student</option>
-                        <option value="Social Service">Social Service</option>
-                        <option value="Others">Others</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Yoga level<span class="text-red-500"> *</span></label>
-                    <select name="yoga_level" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent" required>
-                        <option value="">Choose</option>
-                        <option value="Beginner (Never practiced and not aware of any basic postures)">Beginner (Never practiced and not aware of any basic postures)</option>
-                        <option value="Beginner - Intermediate (Have some experience of Yoga Practice)">Beginner - Intermediate (Have some experience of Yoga Practice)</option>
-                        <option value="Intermediate (Have been regularly practicing and aware of basic postures)">Intermediate (Have been regularly practicing and aware of basic postures)</option>
-                        <option value="Advance (Highly skilled and master of Asanas)">Advance (Highly skilled and master of Asanas)</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Medical Conditions (If Any). Please mention in detail.<span class="text-red-500"> *</span></label>
-                    <textarea name="medical_conditions" rows="2" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent" placeholder="E.g. BP, hypertension, back pain, none" required></textarea>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Why do you want to enroll for yoga classes?<span class="text-red-500"> *</span></label>
-                    <select name="reason" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent" required>
-                        <option value="">Choose</option>
-                        <option value="Active lifestyle">Active lifestyle</option>
-                        <option value="Weight loss">Weight loss</option>
-                        <option value="Body flexibility and strength">Body flexibility and strength</option>
-                        <option value="Managing medical conditions">Managing medical conditions (BP/ Hypertension/ Diabetes/ PCOD/ PCOS/ Body Pain)</option>
-                        <option value="Mental health">Mental health (Stress/ depression etc.)</option>
-                        <option value="All of the above">All of the above</option>
-                        <option value="Other">Other (please specify below)</option>
-                    </select>
-                    <input type="text" name="reason_other" class="mt-2 w-full px-3 py-2 text-xs border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent" placeholder="If Other, please specify (optional)">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Are you interested in diet assistance through Exclusive Nutrition Programs?<span class="text-red-500"> *</span></label>
-                    <select name="nutrition_interest" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent" required>
-                        <option value="">Choose</option>
-                        <option value="Yes, I'm interested. Please share more details.">Yes, I'm interested. Please share more details.</option>
-                        <option value="Not right now, but I'd like to know in the future.">Not right now, but I'd like to know in the future.</option>
-                        <option value="No, I'm not interested in diet assistance at the moment.">No, I'm not interested in diet assistance at the moment.</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Please confirm your association with the health and fitness industry:<span class="text-red-500"> *</span></label>
-                    <div class="space-y-1 text-xs text-gray-700">
-                        <label class="flex items-center space-x-2">
-                            <input type="radio" name="fitness_association" value="I am currently working in the nutrition/ health and fitness industry." class="text-red-600 focus:ring-red-500" required>
-                            <span>I am currently working in the nutrition/ health and fitness industry.</span>
-                        </label>
-                        <label class="flex items-center space-x-2">
-                            <input type="radio" name="fitness_association" value="I am not currently working in the nutrition/ health and fitness industry." class="text-red-600">
-                            <span>I am not currently working in the nutrition/ health and fitness industry.</span>
-                        </label>
-                        <div class="flex items-start space-x-2 mt-1">
-                            <input type="radio" name="fitness_association" value="Other" class="mt-1 text-red-600 focus:ring-red-500">
-                            <div class="flex-1">
-                                <span class="text-xs">Other:</span>
-                                <input type="text" name="fitness_association_other" class="mt-1 w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs bg-gray-50 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent" placeholder="Please specify">
+
+                    {{-- Personal Details --}}
+                    <div class="space-y-4">
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider pt-2">About You</label>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="space-y-1">
+                                <label class="text-xs font-semibold text-gray-700">Profession <span class="text-rose-500">*</span></label>
+                                <select name="profession" class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition" required>
+                                    <option value="">Select Profession</option>
+                                    <option value="House maker">House maker</option>
+                                    <option value="Corporate Job">Corporate Job</option>
+                                    <option value="Self Employed">Self Employed</option>
+                                    <option value="Government Service">Government Service</option>
+                                    <option value="Student">Student</option>
+                                    <option value="Social Service">Social Service</option>
+                                    <option value="Others">Others</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs font-semibold text-gray-700">Yoga Experience <span class="text-rose-500">*</span></label>
+                                <select name="yoga_level" class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition" required>
+                                    <option value="">Select Level</option>
+                                    <option value="Beginner (Never practiced and not aware of any basic postures)">Beginner</option>
+                                    <option value="Beginner - Intermediate (Have some experience of Yoga Practice)">Beginner - Intermediate</option>
+                                    <option value="Intermediate (Have been regularly practicing and aware of basic postures)">Intermediate</option>
+                                    <option value="Advance (Highly skilled and master of Asanas)">Advance</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label class="text-xs font-semibold text-gray-700">City <span class="text-rose-500">*</span></label>
+                            <input type="text" name="city" class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition" placeholder="Enter your city" required>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label class="text-xs font-semibold text-gray-700">Medical Conditions <span class="text-rose-500">*</span></label>
+                            <textarea name="medical_conditions" rows="2" class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition" placeholder="Any injuries, BP, back pain? (Type 'None' if applicable)" required></textarea>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label class="text-xs font-semibold text-gray-700">Primary Goal <span class="text-rose-500">*</span></label>
+                            <select name="reason" class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition" required>
+                                <option value="">Select Goal</option>
+                                <option value="Active lifestyle">Active lifestyle</option>
+                                <option value="Weight loss">Weight loss</option>
+                                <option value="Body flexibility and strength">Flexibility & Strength</option>
+                                <option value="Managing medical conditions">Managing Medical Conditions</option>
+                                <option value="Mental health">Mental Health (Stress/Anxiety)</option>
+                                <option value="All of the above">All of the above</option>
+                                <option value="Other">Other</option>
+                            </select>
+                            <input type="text" name="reason_other" class="mt-2 w-full px-4 py-2 text-xs border border-gray-200 rounded-lg bg-white focus:border-rose-500 focus:outline-none" placeholder="If Other, please specify">
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="space-y-1">
+                                <label class="text-xs font-semibold text-gray-700">Nutrition Interest <span class="text-rose-500">*</span></label>
+                                <select name="nutrition_interest" class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition" required>
+                                    <option value="">Select Option</option>
+                                    <option value="Yes, I'm interested. Please share more details.">Yes, interested</option>
+                                    <option value="Not right now, but I'd like to know in the future.">Maybe later</option>
+                                    <option value="No, I'm not interested in diet assistance at the moment.">No, thanks</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs font-semibold text-gray-700">How did you find us? <span class="text-rose-500">*</span></label>
+                                <select name="referral_source" class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition" required>
+                                    <option value="">Select Source</option>
+                                    <option value="Instagram">Instagram</option>
+                                    <option value="Facebook">Facebook</option>
+                                    <option value="Google">Google</option>
+                                    <option value="Reference from Family/ Friend/ Others">Friend/Family</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 pt-2">
+                            <label class="text-xs font-semibold text-gray-700">Industry Association <span class="text-rose-500">*</span></label>
+                            <div class="space-y-2">
+                                <label class="flex items-center space-x-3 p-2 rounded hover:bg-gray-50 cursor-pointer">
+                                    <input type="radio" name="fitness_association" value="I am currently working in the nutrition/ health and fitness industry." class="text-rose-600 focus:ring-rose-500" required>
+                                    <span class="text-xs text-gray-600">I work in Health/Fitness industry</span>
+                                </label>
+                                <label class="flex items-center space-x-3 p-2 rounded hover:bg-gray-50 cursor-pointer">
+                                    <input type="radio" name="fitness_association" value="I am not currently working in the nutrition/ health and fitness industry." class="text-rose-600 focus:ring-rose-500">
+                                    <span class="text-xs text-gray-600">I do not work in this industry</span>
+                                </label>
                             </div>
                         </div>
                     </div>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">How did you come to know about Yogatimewithprachi?<span class="text-red-500"> *</span></label>
-                    <select name="referral_source" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent" required>
-                        <option value="">Choose</option>
-                        <option value="Instagram">Instagram</option>
-                        <option value="Facebook">Facebook</option>
-                        <option value="Google">Google</option>
-                        <option value="Reference from Family/ Friend/ Others">Reference from Family/ Friend/ Others</option>
-                    </select>
-                </div>
-                </div>
 
-                <div class="flex items-center justify-end space-x-3 pt-3 border-t border-gray-100 mt-1">
-                    <button type="button" @click="open = false" class="px-4 py-2 text-xs font-semibold text-gray-600 hover:text-gray-800">Cancel</button>
-                    <button type="submit" class="px-6 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 shadow-sm flex items-center">
-                        <i class="fas fa-paper-plane mr-2 text-xs"></i>
-                        Submit Request
-                    </button>
-                </div>
-            </form>
+                    {{-- Footer Actions --}}
+                    <div class="pt-4 border-t border-gray-100 flex items-center justify-end gap-3">
+                        <button type="button" @click="open = false" class="px-5 py-2.5 text-sm font-semibold text-gray-600 hover:text-gray-800 hover:bg-gray-50 rounded-lg transition">Cancel</button>
+                        <button type="submit" class="px-6 py-2.5 text-sm font-bold text-white bg-rose-600 rounded-lg hover:bg-rose-700 shadow-lg shadow-rose-200 flex items-center transition transform hover:-translate-y-0.5">
+                            <span>Submit Request</span>
+                            <i class="fas fa-arrow-right ml-2 text-xs"></i>
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -615,39 +663,40 @@
     <!-- Overlay for mobile -->
     <div class="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden" x-show="sidebarOpen" @click="sidebarOpen = false" x-cloak></div>
 
-    @if($topUpSubscription && $canRequestTopUp)
+    @if(isset($extensionEligibleSubscription) && $extensionEligibleSubscription && isset($canRequestExtension) && $canRequestExtension)
         @php
-            $topUpPlan = optional($topUpSubscription->plan);
+            $extensionPlan = optional($extensionEligibleSubscription->plan);
         @endphp
-        <div id="customTopUpModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 p-4">
+        <div id="validityExtensionModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 p-4">
             <div class="bg-white rounded-xl shadow-2xl max-w-3xl w-full overflow-hidden">
-                <div class="bg-gradient-to-r from-red-600 to-red-700 px-6 py-4 flex items-start justify-between gap-4">
+                <div class="bg-gradient-to-r from-orange-500 to-orange-600 px-6 py-4 flex items-start justify-between gap-4">
                     <div>
                         <h3 class="text-xl font-semibold text-white flex items-center gap-2">
-                            <i class="fas fa-layer-group"></i>
-                            Custom Session Top-Up
+                            <i class="fas fa-calendar-plus"></i>
+                            Extend Plan Validity
                         </h3>
-                        <p class="text-sm text-red-100 mt-1">Add extra sessions without changing your plan validity.</p>
+                        <p class="text-sm text-orange-100 mt-1">Extend your plan validity to keep using your remaining sessions.</p>
                     </div>
-                    <div class="text-right text-xs text-red-100">
-                        <div><span class="font-semibold">Plan:</span> {{ $topUpPlan->name ?? '—' }}</div>
-                        <div><span class="font-semibold">Remaining sessions:</span> {{ $topUpSubscription->remaining_sessions ?? 0 }}</div>
-                        <div><span class="font-semibold">Valid until:</span> {{ optional($topUpSubscription->valid_until)->format('d M Y') ?? 'No expiry' }}</div>
+                    <div class="text-right text-xs text-orange-100">
+                        <div><span class="font-semibold">Plan:</span> {{ $extensionPlan->name ?? '—' }}</div>
+                        <div><span class="font-semibold">Remaining sessions:</span> {{ $extensionEligibleSubscription->remaining_sessions ?? 0 }}</div>
+                        <div><span class="font-semibold">Expires:</span> {{ optional($extensionEligibleSubscription->valid_until)->format('d M Y') ?? 'No expiry' }}</div>
                     </div>
                 </div>
 
                 <div class="px-6 py-6 space-y-6">
-                    @include('user.plans.partials.custom-top-up-form', [
-                        'latestCustomTopUpRequest' => $latestCustomTopUpRequest,
+                    @include('user.plans.partials.validity-extension-form', [
+                        'latestExtensionRequest' => $latestExtensionRequest ?? null,
                     ])
                 </div>
 
                 <div class="px-6 py-4 bg-gray-50 border-t flex justify-end">
-                    <button type="button" class="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-gray-800" data-close-topup-modal>Cancel</button>
+                    <button type="button" class="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-gray-800" data-close-extension-modal>Cancel</button>
                 </div>
             </div>
         </div>
     @endif
+
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
@@ -860,8 +909,8 @@
                 },
             };
 
-            const openTopUpModalDirect = () => {
-                const modal = document.getElementById('customTopUpModal');
+            const openExtensionModalDirect = () => {
+                const modal = document.getElementById('validityExtensionModal');
                 if (!modal) {
                     return false;
                 }
@@ -872,8 +921,8 @@
                 return true;
             };
 
-            (function setupTopUpModal() {
-                const modal = document.getElementById('customTopUpModal');
+            (function setupExtensionModal() {
+                const modal = document.getElementById('validityExtensionModal');
                 if (!modal) {
                     return;
                 }
@@ -888,10 +937,10 @@
                     document.body.classList.remove('overflow-hidden');
                 };
 
-                window.openCustomTopUpModal = openModal;
-                window.closeCustomTopUpModal = closeModal;
+                window.openValidityExtensionModal = openModal;
+                window.closeValidityExtensionModal = closeModal;
 
-                const openButtons = document.querySelectorAll('[data-open-topup-modal]');
+                const openButtons = document.querySelectorAll('[data-open-extension-modal]');
                 openButtons.forEach((button) => {
                     button.addEventListener('click', (event) => {
                         event.preventDefault();
@@ -899,7 +948,7 @@
                     });
                 });
 
-                const closeButtons = modal.querySelectorAll('[data-close-topup-modal]');
+                const closeButtons = modal.querySelectorAll('[data-close-extension-modal]');
                 closeButtons.forEach((button) => {
                     button.addEventListener('click', (event) => {
                         event.preventDefault();
@@ -907,7 +956,7 @@
                     });
                 });
 
-                window.addEventListener('open-topup-modal', openModal);
+                window.addEventListener('open-extension-modal', openModal);
 
                 modal.addEventListener('click', (event) => {
                     if (event.target === modal) {
@@ -932,32 +981,32 @@
                 }
             }
 
-            function handleTopUpTrigger(trigger) {
+            function handleExtensionTrigger(trigger) {
                 const fallbackLink = trigger.getAttribute('data-fallback-link');
-                const getModal = () => document.getElementById('customTopUpModal');
+                const getModal = () => document.getElementById('validityExtensionModal');
                 const isModalOpen = () => {
                     const modal = getModal();
                     return modal && !modal.classList.contains('hidden');
                 };
 
-                if (typeof window.openCustomTopUpModal === 'function') {
-                    window.openCustomTopUpModal();
+                if (typeof window.openValidityExtensionModal === 'function') {
+                    window.openValidityExtensionModal();
                     if (isModalOpen()) {
                         return;
                     }
                 }
 
-                window.dispatchEvent(new CustomEvent('open-topup-modal'));
+                window.dispatchEvent(new CustomEvent('open-extension-modal'));
                 if (isModalOpen()) {
                     return;
                 }
 
-                const openedDirect = openTopUpModalDirect();
+                const openedDirect = openExtensionModalDirect();
                 if (openedDirect || isModalOpen()) {
                     return;
                 }
 
-                const existingButton = document.querySelector('[data-open-topup-modal]');
+                const existingButton = document.querySelector('[data-open-extension-modal]');
                 if (existingButton) {
                     existingButton.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
                     if (isModalOpen()) {
@@ -993,10 +1042,10 @@
                     return;
                 }
 
-                const topupTrigger = event.target.closest('[data-trigger-topup-modal]');
-                if (topupTrigger) {
+                const extensionTrigger = event.target.closest('[data-trigger-extension-modal]');
+                if (extensionTrigger) {
                     event.preventDefault();
-                    handleTopUpTrigger(topupTrigger);
+                    handleExtensionTrigger(extensionTrigger);
                     return;
                 }
 
@@ -1075,5 +1124,40 @@
 
     @stack('modals')
     @stack('scripts')
+<script src="https://js.pusher.com/8.0/pusher.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/laravel-echo@1.11.2/dist/echo.iife.js"></script>
+<script>
+    window.Echo = new Echo({
+        broadcaster: 'pusher',
+        key: '{{ config('broadcasting.connections.pusher.key') }}',
+        cluster: '{{ config('broadcasting.connections.pusher.options.cluster') }}',
+        forceTLS: true,
+        encrypted: true,
+    });
+
+    // Listen for user-specific notifications
+    Echo.private(`App.Models.User.{{ auth()->id() }}`)
+        .notification((notification) => {
+            // Update badge count
+            const badge = document.querySelector('[data-notification-badge="user"]');
+            if (badge) {
+                let count = parseInt(badge.textContent) || 0;
+                count = count + 1;
+                badge.textContent = count > 9 ? '9+' : count;
+                badge.classList.remove('hidden');
+            }
+
+            // Prepend to notification list
+            const list = document.querySelector('[data-notification-list="user"]');
+            if (list) {
+                const item = document.createElement('a');
+                item.href = '#';
+                item.className = 'block p-4 hover:bg-gray-50 border-b transition';
+                item.innerHTML = `<p class="text-sm text-gray-800 font-medium">${notification.title ?? 'Notification'}</p>
+                                 <p class="text-xs text-gray-500 mt-1">${notification.body ?? ''}</p>`;
+                list.prepend(item);
+            }
+        });
+</script>
 </body>
 </html>

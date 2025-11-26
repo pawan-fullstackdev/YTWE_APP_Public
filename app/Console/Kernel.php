@@ -16,18 +16,14 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule)
     {
         // Meeting invitation & reminder pipeline
-        $schedule->command('meetings:send-invitations --hours=48')
-            ->dailyAt('09:00')
+        // Send invitations 6 hours before the meeting (checked hourly)
+        $schedule->command('meetings:send-invitations --hours=6')
+            ->hourly()
             ->timezone('Asia/Kolkata')
             ->withoutOverlapping()
             ->appendOutputTo(storage_path('logs/meeting_invitations.log'));
 
-        $schedule->command('meetings:send-reminders --hours=24')
-            ->dailyAt('09:00')
-            ->timezone('Asia/Kolkata')
-            ->withoutOverlapping()
-            ->appendOutputTo(storage_path('logs/meeting_reminders_24h.log'));
-
+        // Send reminders 1 hour before the meeting
         $schedule->command('meetings:send-reminders --hours=1')
             ->hourly()
             ->timezone('Asia/Kolkata')
@@ -73,6 +69,26 @@ class Kernel extends ConsoleKernel
             ->timezone('Asia/Kolkata')
             ->withoutOverlapping()
             ->appendOutputTo(storage_path('logs/recordings_cleanup.log'));
+
+        // Cleanup orphaned Zoom meetings (soft-deleted more than 30 days ago)
+        $schedule->command('zoom:cleanup-orphaned --days=30')
+            ->dailyAt('02:00')
+            ->timezone('Asia/Kolkata')
+            ->withoutOverlapping()
+            ->appendOutputTo(storage_path('logs/zoom_cleanup.log'));
+
+        // Automated database backup - daily at 1 AM with email notification
+        $schedule->command('db:backup --notify')
+            ->dailyAt('01:00')
+            ->timezone('Asia/Kolkata')
+            ->withoutOverlapping()
+            ->appendOutputTo(storage_path('logs/database_backup.log'))
+            ->onSuccess(function () {
+                \Log::info('Database backup completed successfully');
+            })
+            ->onFailure(function () {
+                \Log::error('Database backup failed!');
+            });
     }
     protected $commands = [
         \App\Console\Commands\ActivateQueuedSubscriptions::class,
@@ -80,6 +96,7 @@ class Kernel extends ConsoleKernel
         \App\Console\Commands\SyncZoomRecordings::class,
         \App\Console\Commands\ExpireRecordingAccesses::class,
         \App\Console\Commands\CleanupRecordings::class,
+        \App\Console\Commands\CleanupOrphanedZoomMeetings::class,
     ];
 
     /**

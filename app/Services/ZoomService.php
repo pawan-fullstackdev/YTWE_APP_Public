@@ -705,25 +705,44 @@ class ZoomService
     }
 
     /**
-     * Delete a meeting
-     */
-    public function deleteMeeting(string $meetingId)
-    {
-        try {
-            $this->initializeClient();
-            $response = $this->client->delete("meetings/{$meetingId}");
+ * Delete a meeting
+ */
+public function deleteMeeting(string $meetingId)
+{
+    try {
+        $this->initializeClient();
+        $response = $this->client->delete("meetings/{$meetingId}");
 
-            if ($response->getStatusCode() !== 204) {
-                throw new \RuntimeException('Failed to delete meeting: ' . $response->getBody()->getContents());
-            }
+        $statusCode = $response->getStatusCode();
 
+        // Success - meeting deleted
+        if ($statusCode === 204) {
             Log::info("🗑️ Zoom meeting {$meetingId} deleted successfully");
             return true;
-        } catch (\Exception $e) {
-            Log::error('ZoomService@deleteMeeting failed', ['error' => $e->getMessage()]);
-            throw $e;
         }
+
+        // Meeting doesn't exist on Zoom (already deleted)
+        if ($statusCode === 404) {
+            $body = json_decode($response->getBody()->getContents(), true);
+            
+            // Error code 3001 means "Meeting does not exist"
+            if (isset($body['code']) && $body['code'] === 3001) {
+                Log::warning("Meeting {$meetingId} already deleted on Zoom (code 3001)");
+                return true; // Treat as success - meeting is gone either way
+            }
+        }
+
+        // Other errors
+        throw new \RuntimeException('Failed to delete meeting: ' . $response->getBody()->getContents());
+        
+    } catch (\Exception $e) {
+        Log::error('ZoomService@deleteMeeting failed', [
+            'meeting_id' => $meetingId,
+            'error' => $e->getMessage()
+        ]);
+        throw $e;
     }
+}
 
     /**
      * Fetch meeting details by meeting ID

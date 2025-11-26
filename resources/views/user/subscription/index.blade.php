@@ -7,96 +7,110 @@
 
     @if($activeSubscription)
         <!-- Active Subscription Card -->
-        <div class="bg-gradient-to-r from-red-600 to-red-700 rounded-lg shadow-lg p-6 text-white">
-            <div class="flex items-center justify-between mb-6">
-                <div>
-                    <h2 class="text-2xl font-bold">{{ $activeSubscription->plan->name }}</h2>
-                    <p class="text-red-100 mt-1">Active Subscription</p>
+        <div class="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
+            <!-- Header -->
+            <div class="bg-gradient-to-r from-gray-50 to-white px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <div class="bg-red-100 p-3 rounded-full">
+                        <i class="fas fa-crown text-red-600 text-xl"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-900">{{ $activeSubscription->plan->name }}</h2>
+                        <div class="flex items-center gap-2 mt-0.5">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                <span class="w-1.5 h-1.5 bg-green-500 rounded-full mr-1.5"></span>
+                                Active Subscription
+                            </span>
+                        </div>
+                    </div>
                 </div>
-                <div class="bg-white bg-opacity-20 rounded-full p-4">
-                    <i class="fas fa-crown text-3xl"></i>
+                <div class="text-right hidden sm:block">
+                    <p class="text-sm text-gray-500">Price Paid</p>
+                    <p class="text-lg font-bold text-gray-900">₹{{ number_format($activeSubscription->plan->price) }}</p>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div class="bg-white bg-opacity-10 rounded-lg p-4">
-                    <p class="text-red-100 text-sm">Sessions Remaining</p>
-                    <p class="text-3xl font-bold mt-1">{{ $activeSubscription->remaining_sessions }}</p>
+            <!-- Stats Grid -->
+            <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Sessions Remaining -->
+                <div class="flex items-start space-x-4 p-4 rounded-xl bg-blue-50 border border-blue-100 transition hover:shadow-sm">
+                    <div class="flex-shrink-0 w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-layer-group text-blue-600 text-lg"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-blue-900">Sessions Remaining</p>
+                        <p class="text-2xl font-bold text-blue-700 mt-1">{{ $activeSubscription->remaining_sessions }}</p>
+                    </div>
                 </div>
-                <div class="bg-white bg-opacity-10 rounded-lg p-4">
-                    <p class="text-red-100 text-sm">Sessions Used</p>
-                    <p class="text-3xl font-bold mt-1">{{ $activeSubscription->sessions_used ?? 0 }}</p>
+
+                <!-- Sessions Used -->
+                <div class="flex items-start space-x-4 p-4 rounded-xl bg-green-50 border border-green-100 transition hover:shadow-sm">
+                    <div class="flex-shrink-0 w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-check-circle text-green-600 text-lg"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-green-900">Sessions Used</p>
+                        <p class="text-2xl font-bold text-green-700 mt-1">{{ $activeSubscription->sessions_used ?? 0 }}</p>
+                    </div>
                 </div>
-                <div class="bg-white bg-opacity-10 rounded-lg p-4">
-                    <p class="text-red-100 text-sm">Valid Until</p>
-                    <p class="text-xl font-bold mt-1">{{ \Carbon\Carbon::parse($activeSubscription->valid_until)->format('M d, Y') }}</p>
+
+                <!-- Days Left -->
+                <div class="flex items-start space-x-4 p-4 rounded-xl bg-orange-50 border border-orange-100 transition hover:shadow-sm">
+                    <div class="flex-shrink-0 w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-clock text-orange-600 text-lg"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-orange-900">Days Left</p>
+                        <p class="text-2xl font-bold text-orange-700 mt-1">{{ \Carbon\Carbon::parse($activeSubscription->valid_until)->diffInDays(now()) }}</p>
+                    </div>
                 </div>
-                <div class="bg-white bg-opacity-10 rounded-lg p-4">
-                    <p class="text-red-100 text-sm">Days Left</p>
-                    <p class="text-3xl font-bold mt-1">{{ \Carbon\Carbon::parse($activeSubscription->valid_until)->diffInDays(now()) }}</p>
+
+                <!-- Started On -->
+                <div class="flex items-start space-x-4 p-4 rounded-xl bg-purple-50 border border-purple-100 transition hover:shadow-sm">
+                    <div class="flex-shrink-0 w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-calendar-check text-purple-600 text-lg"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-purple-900">Started On</p>
+                        <p class="text-xl font-bold text-purple-700 mt-1">{{ \Carbon\Carbon::parse($activeSubscription->start_date)->format('M d, Y') }}</p>
+                    </div>
+                </div>
+
+                <!-- Valid Until -->
+                <div class="flex items-start space-x-4 p-4 rounded-xl bg-red-50 border border-red-100 transition hover:shadow-sm">
+                    <div class="flex-shrink-0 w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-calendar-times text-red-600 text-lg"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-red-900">Valid Until</p>
+                        <p class="text-xl font-bold text-red-700 mt-1">{{ \Carbon\Carbon::parse($activeSubscription->valid_until)->format('M d, Y') }}</p>
+                    </div>
+                </div>
+
+                <!-- Price (Mobile only) -->
+                <div class="flex items-center space-x-3 sm:hidden">
+                    <div class="flex-shrink-0 w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-rupee-sign text-gray-600"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 uppercase tracking-wide font-semibold">Price Paid</p>
+                        <p class="text-sm font-bold text-gray-900">₹{{ number_format($activeSubscription->plan->price) }}</p>
+                    </div>
                 </div>
             </div>
 
             <!-- Progress Bar -->
-            <div class="mt-6">
-                <div class="flex items-center justify-between text-sm mb-2">
+            <div class="px-6 pb-6">
+                <div class="flex items-center justify-between text-xs font-medium text-gray-500 mb-2">
                     <span>Usage Progress</span>
                     <span>{{ $activeSubscription->sessions_used ?? 0 }} / {{ ($activeSubscription->sessions_used ?? 0) + $activeSubscription->remaining_sessions }} sessions</span>
                 </div>
-                <div class="w-full bg-white bg-opacity-20 rounded-full h-3">
+                <div class="w-full bg-gray-100 rounded-full h-2.5 overflow-hidden">
                     @php
                         $totalSessions = ($activeSubscription->sessions_used ?? 0) + $activeSubscription->remaining_sessions;
                         $usagePercent = $totalSessions > 0 ? (($activeSubscription->sessions_used ?? 0) / $totalSessions) * 100 : 0;
                     @endphp
-                    <div class="bg-white h-3 rounded-full transition-all" style="width: {{ $usagePercent }}%"></div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Subscription Details -->
-        <div class="bg-white rounded-lg shadow-md p-6">
-            <h3 class="text-lg font-semibold text-gray-800 mb-4">Subscription Details</h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div class="flex items-start space-x-3">
-                    <div class="flex-shrink-0 w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                        <i class="fas fa-tag text-blue-600"></i>
-                    </div>
-                    <div>
-                        <p class="text-sm text-gray-500">Plan Name</p>
-                        <p class="font-semibold text-gray-900">{{ $activeSubscription->plan->name }}</p>
-                    </div>
-                </div>
-
-                <div class="flex items-start space-x-3">
-                    <div class="flex-shrink-0 w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-                        <i class="fas fa-dollar-sign text-green-600"></i>
-                    </div>
-                    <div>
-                        <p class="text-sm text-gray-500">Price Paid</p>
-                        <p class="font-semibold text-gray-900">₹{{ number_format($activeSubscription->plan->price, 2) }}</p>
-                    </div>
-                </div>
-
-                <div class="flex items-start space-x-3">
-                    <div class="flex-shrink-0 w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                        <i class="fas fa-calendar-plus text-purple-600"></i>
-                    </div>
-                    <div>
-                        <p class="text-sm text-gray-500">Started On</p>
-                        <p class="font-semibold text-gray-900">{{ \Carbon\Carbon::parse($activeSubscription->start_date)->format('M d, Y') }}</p>
-                    </div>
-                </div>
-
-                <div class="flex items-start space-x-3">
-                    <div class="flex-shrink-0 w-10 h-10 bg-yellow-100 rounded-lg flex items-center justify-center">
-                        <i class="fas fa-info-circle text-yellow-600"></i>
-                    </div>
-                    <div>
-                        <p class="text-sm text-gray-500">Status</p>
-                        <span class="inline-flex px-3 py-1 text-sm font-medium rounded-full bg-green-100 text-green-800">
-                            Active
-                        </span>
-                    </div>
+                    <div class="bg-gradient-to-r from-red-500 to-red-600 h-2.5 rounded-full transition-all shadow-sm" style="width: {{ $usagePercent }}%"></div>
                 </div>
             </div>
         </div>
@@ -125,26 +139,26 @@
         </div>
     @endif
 
-    @if($customTopUpSubscription)
-        <div class="bg-white rounded-xl shadow-lg border border-red-100 overflow-hidden">
-            <div class="bg-gradient-to-r from-red-50 via-red-50 to-white px-6 py-4 flex items-center justify-between">
+    @if($extensionEligibleSubscription && $canRequestExtension)
+        <div class="bg-white rounded-xl shadow-lg border border-orange-100 overflow-hidden" id="extend-validity">
+            <div class="bg-gradient-to-r from-orange-50 via-orange-50 to-white px-6 py-4 flex items-center justify-between">
                 <div>
-                    <h2 class="text-2xl font-bold text-red-700 flex items-center gap-2">
-                        <i class="fas fa-layer-group"></i>
-                        Custom Session Top-Up
+                    <h2 class="text-2xl font-bold text-orange-700 flex items-center gap-2">
+                        <i class="fas fa-calendar-plus"></i>
+                        Extend Plan Validity
                     </h2>
-                    <p class="text-sm text-gray-600 mt-1">Add extra sessions on top of your current plan without changing the validity.</p>
+                    <p class="text-sm text-gray-600 mt-1">Extend your plan validity to keep using your remaining sessions.</p>
                 </div>
                 <div class="hidden md:flex flex-col text-right text-xs text-gray-600">
-                    <span>Current Plan: <strong class="text-gray-900">{{ optional($customTopUpSubscription->plan)->name ?? '—' }}</strong></span>
-                    <span>Remaining Sessions: <strong class="text-gray-900">{{ $customTopUpSubscription->remaining_sessions }}</strong></span>
-                    <span>Valid until: <strong class="text-gray-900">{{ optional($customTopUpSubscription->valid_until)->format('d M Y') ?? 'No expiry' }}</strong></span>
+                    <span>Current Plan: <strong class="text-gray-900">{{ optional($extensionEligibleSubscription->plan)->name ?? '—' }}</strong></span>
+                    <span>Remaining Sessions: <strong class="text-gray-900">{{ $extensionEligibleSubscription->remaining_sessions }}</strong></span>
+                    <span>Expires: <strong class="text-red-600">{{ optional($extensionEligibleSubscription->valid_until)->format('d M Y') ?? 'No expiry' }}</strong></span>
                 </div>
             </div>
 
             <div class="px-6 py-6 space-y-6">
-                @include('user.plans.partials.custom-top-up-form', [
-                    'latestCustomTopUpRequest' => $latestCustomTopUpRequest,
+                @include('user.plans.partials.validity-extension-form', [
+                    'latestExtensionRequest' => $latestExtensionRequest,
                 ])
             </div>
         </div>
@@ -341,15 +355,15 @@
         @endif
     </div>
 
-    <!-- Custom Top-Up History -->
-    @if(isset($customTopUpRequests) && $customTopUpRequests->isNotEmpty())
+    <!-- Custom Request History -->
+    @if(isset($extensionRequests) && $extensionRequests->isNotEmpty())
         <div class="bg-white rounded-lg shadow-md overflow-hidden mt-10">
-            <div class="px-6 py-4 bg-gradient-to-r from-red-50 to-white border-b">
+            <div class="px-6 py-4 bg-gradient-to-r from-orange-50 to-white border-b">
                 <h3 class="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                    <i class="fas fa-layer-group text-red-600"></i>
-                    Custom Top-Up Requests
+                    <i class="fas fa-history text-orange-600"></i>
+                    Extension & Top-Up History
                 </h3>
-                <p class="text-xs text-gray-500 mt-1">Track your additional session requests and their status.</p>
+                <p class="text-xs text-gray-500 mt-1">Track your validity extensions and session top-up requests.</p>
             </div>
 
             <div class="overflow-x-auto">
@@ -357,21 +371,23 @@
                     <thead class="bg-gray-50">
                         <tr>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Requested On</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Sessions</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Request Type</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Details</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Plan</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Message</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Processed On</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Admin Notes</th>
                             <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Status</th>
                         </tr>
                     </thead>
                     <tbody class="bg-white divide-y divide-gray-200">
-                        @foreach($customTopUpRequests as $topUp)
+                        @foreach($extensionRequests as $request)
                             @php
-                                $subscription = $topUp->subscription;
+                                $subscription = $request->subscription;
                                 $plan = optional($subscription)->plan;
-                                $requestedSessions = $topUp->custom_sessions ?? 0;
-                                $statusBadge = match($topUp->status) {
+                                $isExtension = $request->isValidityExtension();
+                                $isTopUp = $request->isCustomTopUp();
+                                
+                                $statusBadge = match($request->status) {
                                     'approved' => 'bg-green-100 text-green-700',
                                     'rejected' => 'bg-red-100 text-red-700',
                                     default => 'bg-yellow-100 text-yellow-700',
@@ -379,36 +395,52 @@
                             @endphp
                             <tr class="hover:bg-gray-50">
                                 <td class="px-6 py-4 text-sm text-gray-700">
-                                    {{ optional($topUp->requested_at)->format('d M Y, h:i A') ?? '—' }}
+                                    {{ optional($request->requested_at)->format('d M Y, h:i A') ?? '—' }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-700">
-                                    <span class="font-semibold text-gray-900">{{ $requestedSessions }}</span>
+                                    @if($isExtension)
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-orange-100 text-orange-800">
+                                            <i class="fas fa-calendar-plus"></i> Validity Extension
+                                        </span>
+                                    @elseif($isTopUp)
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800">
+                                            <i class="fas fa-layer-group"></i> Session Top-Up
+                                        </span>
+                                    @else
+                                        <span class="text-gray-500">Unknown</span>
+                                    @endif
+                                </td>
+                                <td class="px-6 py-4 text-sm text-gray-700">
+                                    @if($isExtension)
+                                        <span class="font-semibold text-gray-900">{{ $request->custom_days }} days</span>
+                                    @elseif($isTopUp)
+                                        <span class="font-semibold text-gray-900">{{ $request->custom_sessions }} sessions</span>
+                                    @else
+                                        —
+                                    @endif
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-700">
                                     <div class="flex flex-col">
                                         <span class="font-medium text-gray-900">{{ $plan->name ?? '—' }}</span>
-                                        <span class="text-xs text-gray-500">Remaining now: {{ optional($subscription)->remaining_sessions ?? '—' }}</span>
+                                        <span class="text-xs text-gray-500">Remaining sessions: {{ optional($subscription)->remaining_sessions ?? '—' }}</span>
                                     </div>
                                 </td>
-                                <td class="px-6 py-4 text-sm text-gray-700 max-w-xs">
-                                    {{ $topUp->message ?? '—' }}
-                                </td>
                                 <td class="px-6 py-4 text-sm text-gray-700">
-                                    {{ optional($topUp->processed_at)->format('d M Y, h:i A') ?? '—' }}
+                                    {{ optional($request->processed_at)->format('d M Y, h:i A') ?? '—' }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-700 max-w-xs">
-                                    {{ $topUp->admin_notes ?? '—' }}
+                                    {{ $request->admin_notes ?? '—' }}
                                 </td>
                                 <td class="px-6 py-4 text-center">
                                     <span class="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-full {{ $statusBadge }}">
-                                        @if($topUp->status === 'approved')
+                                        @if($request->status === 'approved')
                                             <i class="fas fa-check-circle"></i>
-                                        @elseif($topUp->status === 'rejected')
+                                        @elseif($request->status === 'rejected')
                                             <i class="fas fa-times-circle"></i>
                                         @else
                                             <i class="fas fa-clock"></i>
                                         @endif
-                                        {{ ucfirst($topUp->status) }}
+                                        {{ ucfirst($request->status) }}
                                     </span>
                                 </td>
                             </tr>

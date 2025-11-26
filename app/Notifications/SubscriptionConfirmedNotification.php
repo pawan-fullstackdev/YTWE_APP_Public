@@ -6,6 +6,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Messages\BroadcastMessage;
 
 class SubscriptionConfirmedNotification extends Notification implements ShouldQueue
 {
@@ -22,7 +23,7 @@ class SubscriptionConfirmedNotification extends Notification implements ShouldQu
 
     public function via($notifiable)
     {
-        return ['mail'];
+        return ['mail', 'database', 'broadcast'];
     }
 
     public function toMail($notifiable)
@@ -49,4 +50,26 @@ class SubscriptionConfirmedNotification extends Notification implements ShouldQu
             ]);
     }
 
+    public function toBroadcast($notifiable)
+    {
+        return new BroadcastMessage([
+            'title' => 'Subscription Confirmed',
+            'body' => "Your {$this->plan->name} subscription is now active with {$this->subscription->remaining_sessions} sessions.",
+            'type' => 'subscription_confirmed',
+            'subscription_id' => $this->subscription->id,
+            'plan_id' => $this->plan->id,
+        ]);
+    }
+
+    public function toDatabase($notifiable): array
+    {
+        return [
+            'type' => 'subscription_confirmed',
+            'title' => 'Subscription Confirmed',
+            'body' => "Your {$this->plan->name} subscription is now active with {$this->subscription->remaining_sessions} sessions.",
+            'subscription_id' => $this->subscription->id,
+            'plan_id' => $this->plan->id,
+            'expires_at' => $this->subscription->valid_until->toDateTimeString(),
+        ];
+    }
 }

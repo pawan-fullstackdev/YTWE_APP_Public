@@ -6,19 +6,33 @@ use App\Models\Subscription;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
+use Illuminate\Notifications\Messages\BroadcastMessage;
 
 class SubscriptionPurchasedInAppNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(private readonly Subscription $subscription)
+    protected $subscription;
+
+    public function __construct(Subscription $subscription)
     {
+        $this->subscription = $subscription;
         $this->subscription->loadMissing(['plan', 'user']);
     }
 
     public function via($notifiable): array
     {
-        return ['database'];
+        return ['database', 'broadcast'];
+    }
+
+    public function toBroadcast($notifiable)
+    {
+        return new BroadcastMessage([
+            'title' => $this->subscription->user->name . ' subscription activated',
+            'body' => $this->subscription->plan->name . ' is now active.',
+            'type' => 'subscription_activated',
+            'subscription_id' => $this->subscription->id,
+        ]);
     }
 
     public function toDatabase($notifiable): array

@@ -7,6 +7,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Notifications\Messages\BroadcastMessage;
 
 class MeetingInvitationNotification extends Notification implements ShouldQueue
 {
@@ -25,7 +26,7 @@ class MeetingInvitationNotification extends Notification implements ShouldQueue
 
     public function via($notifiable)
     {
-        return ['mail'];
+        return ['mail', 'database', 'broadcast'];
     }
 
     public function toMail($notifiable)
@@ -62,5 +63,36 @@ class MeetingInvitationNotification extends Notification implements ShouldQueue
             ->line(' ')
             ->line("See you on the mat!")
             ->salutation("— Yoga Time With Prachi Team");
+    }
+
+    public function toBroadcast($notifiable)
+    {
+        $meetingDate = $this->meeting->start_time->format('M j, Y');
+        $meetingTime = $this->meeting->start_time->format('h:i A');
+        
+        return new BroadcastMessage([
+            'title' => 'Meeting Invitation',
+            'body' => "You're invited to {$this->meeting->topic} on {$meetingDate} at {$meetingTime}",
+            'type' => 'meeting_invitation',
+            'meeting_id' => $this->meeting->id,
+            'meeting_topic' => $this->meeting->topic,
+            'start_time' => $this->meeting->start_time->toDateTimeString(),
+        ]);
+    }
+
+    public function toDatabase($notifiable): array
+    {
+        $meetingDate = $this->meeting->start_time->format('M j, Y');
+        $meetingTime = $this->meeting->start_time->format('h:i A');
+        
+        return [
+            'type' => 'meeting_invitation',
+            'title' => 'Meeting Invitation',
+            'body' => "You're invited to {$this->meeting->topic} on {$meetingDate} at {$meetingTime}",
+            'meeting_id' => $this->meeting->id,
+            'meeting_topic' => $this->meeting->topic,
+            'start_time' => $this->meeting->start_time->toDateTimeString(),
+            'join_url' => $this->joinUrl,
+        ];
     }
 }

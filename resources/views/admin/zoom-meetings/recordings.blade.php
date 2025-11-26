@@ -80,13 +80,14 @@
                                 <td class="px-6 py-4 text-center">
                                     <div class="flex items-center justify-center space-x-2">
                                         @if(!empty($file['play_url']))
-                                            <a href="{{ $file['play_url'] }}" target="_blank" 
-                                               class="text-blue-600 hover:text-blue-900 transition" title="Watch Recording">
+                                            <button type="button" 
+                                               onclick="openAdminVideoModal('{{ $file['play_url'] }}', '{{ addslashes($meeting->topic) }}', '{{ $file['meeting_password'] ?? '' }}')"
+                                               class="text-red-600 hover:text-red-700 transition" title="Watch Recording">
                                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                                                 </svg>
-                                            </a>
+                                            </button>
                                         @endif
                                         @if(!empty($file['download_url']))
                                             <a href="{{ $file['download_url'] }}" target="_blank" 
@@ -135,5 +136,117 @@
             {{ $meetings->links() }}
         </div>
     @endif
+
+    {{-- Video Modal --}}
+    <div id="adminVideoModal" class="hidden fixed inset-0 bg-black bg-opacity-75 overflow-y-auto h-full w-full z-50 flex items-center justify-center">
+        <div class="relative w-full max-w-6xl mx-auto p-6">
+            <div class="bg-white rounded-lg shadow-2xl overflow-hidden">
+                {{-- Simple Header - One Line --}}
+                <div class="bg-red-50 border-b-2 border-red-200 px-6 py-3 flex items-center justify-between">
+                    <div class="flex items-center space-x-4 flex-1">
+                        <div class="flex items-center space-x-2">
+                            <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                            </svg>
+                            <span id="adminVideoModalTitle" class="font-semibold text-gray-800">Recording</span>
+                        </div>
+                        
+                        {{-- Password Display - Inline --}}
+                        <div id="adminPasswordSection" style="display: none;" class="flex items-center space-x-2 ml-4 pl-4 border-l-2 border-red-300">
+                            <span class="text-sm text-gray-600">Passcode:</span>
+                            <code id="adminPasswordDisplay" class="bg-white border border-red-300 text-red-600 px-3 py-1 rounded font-mono text-sm font-bold"></code>
+                            <button onclick="copyPassword()" class="text-red-600 hover:text-red-700 transition" title="Copy Password">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <button onclick="closeAdminVideoModal()" class="text-gray-400 hover:text-gray-600 transition">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                {{-- Video Player --}}
+                <div class="relative aspect-video bg-black">
+                    <iframe id="adminVideoFrame" src="" class="w-full h-full border-0" allow="autoplay; fullscreen; microphone; camera" allowfullscreen></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    let currentPassword = '';
+
+    function openAdminVideoModal(url, title, password = '') {
+        currentPassword = password;
+        
+        // Set title
+        document.getElementById('adminVideoModalTitle').textContent = title;
+        
+        // Handle password - ALWAYS SHOW if exists
+        if (password && password.trim() !== '') {
+            // Try to append password to URL
+            const separator = url.includes('?') ? '&' : '?';
+            const urlWithPassword = `${url}${separator}pwd=${encodeURIComponent(password)}`;
+            document.getElementById('adminVideoFrame').src = urlWithPassword;
+            
+            // ALWAYS Show password section
+            document.getElementById('adminPasswordDisplay').textContent = password;
+            document.getElementById('adminPasswordSection').style.display = 'flex';
+        } else {
+            document.getElementById('adminVideoFrame').src = url;
+            document.getElementById('adminPasswordSection').style.display = 'none';
+        }
+        
+        // Show modal
+        document.getElementById('adminVideoModal').classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        
+        // Debug log
+        console.log('Opening modal with password:', password);
+    }
+
+    function closeAdminVideoModal() {
+        document.getElementById('adminVideoModal').classList.add('hidden');
+        document.getElementById('adminVideoFrame').src = '';
+        document.getElementById('adminPasswordSection').style.display = 'none';
+        document.body.style.overflow = 'auto';
+        currentPassword = '';
+    }
+
+    function copyPassword() {
+        const password = currentPassword;
+        if (password) {
+            navigator.clipboard.writeText(password).then(() => {
+                // Show success feedback
+                const btn = event.target.closest('button');
+                const originalHTML = btn.innerHTML;
+                btn.innerHTML = '<svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>';
+                
+                setTimeout(() => {
+                    btn.innerHTML = originalHTML;
+                }, 2000);
+            });
+        }
+    }
+
+    window.onclick = function(event) {
+        const modal = document.getElementById('adminVideoModal');
+        if (event.target == modal) {
+            closeAdminVideoModal();
+        }
+    }
+
+    // Close on Escape key
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            closeAdminVideoModal();
+        }
+    });
+    </script>
 </div>
 @endsection

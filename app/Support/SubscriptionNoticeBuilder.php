@@ -87,6 +87,39 @@ class SubscriptionNoticeBuilder
             ($latestSubscription->valid_until && $latestSubscription->valid_until < now())
         );
 
+        // Check if validity is expiring soon or expired BUT still has sessions
+        // Conditions:
+        // 1. Must have MORE than 4 sessions remaining
+        // 2. Validity must be expired OR expiring within 3 days
+        // 3. Must NOT be a trial plan
+        // 4. If validity is more than 10 days away, don't show (approved extension case)
+        $isValidityExpiringSoon = false;
+        $daysUntilExpiry = null;
+        $expiryCheckSubscription = null;
+        
+        // For expiring case: check displaySubscription (active with valid_until >= now)
+        if ($displaySubscription && $displaySubscription->valid_until && $displaySubscription->remaining_sessions > 4) {
+            $daysUntilExpiry = now()->diffInDays($displaySubscription->valid_until, false);
+            $isTrial = optional($displaySubscription->plan)->is_trial ?? false;
+            
+            if (!$isTrial && $daysUntilExpiry <= 3 && $daysUntilExpiry >= 0) {
+                $isValidityExpiringSoon = true;
+                $expiryCheckSubscription = $displaySubscription;
+            }
+        }
+        
+        // For expired case: check latestSubscription if it's expired but has sessions > 4
+        if (!$isValidityExpiringSoon && $hasExpiredSubscription && $latestSubscription->remaining_sessions > 4) {
+            $isTrial = optional($latestSubscription->plan)->is_trial ?? false;
+            
+            if (!$isTrial && $latestSubscription->valid_until) {
+                $daysUntilExpiry = now()->diffInDays($latestSubscription->valid_until, false);
+                // For expired, days will be negative
+                $isValidityExpiringSoon = true;
+                $expiryCheckSubscription = $latestSubscription;
+            }
+        }
+
         $planForMessaging = $displaySubscription ?? $latestSubscription;
         $planName = optional(optional($planForMessaging)->plan)->name;
         $endedOn = $hasExpiredSubscription && optional($latestSubscription)->valid_until
@@ -99,7 +132,51 @@ class SubscriptionNoticeBuilder
         $secondaryCta = null;
         $bannerVariant = 'default';
 
-        if ($isOutOfSessions) {
+        if ($isValidityExpiringSoon) {
+            $expiryDate = Carbon::parse($expiryCheckSubscription->valid_until)->format('M d, Y');
+            $userName = $user->name ? explode(' ', $user->name)[0] : 'there';
+            $planDetails = $planName ? "{$planName}" : 'your plan';
+            $sessionsText = $expiryCheckSubscription->remaining_sessions == 1 
+                ? '1 session' 
+                : "{$expiryCheckSubscription->remaining_sessions} sessions";
+            
+            // Check if expired (negative days) or expiring
+            if ($daysUntilExpiry < 0) {
+                // Expired
+                $headline = 'Plan Validity Expired';
+                $daysExpired = abs($daysUntilExpiry);
+                if ($daysExpired == 1) {
+                    $message = "Hi {$userName}! Your {$planDetails} plan expired yesterday on {$expiryDate} but you still have {$sessionsText} pending. Don't worry, you can extend it now!";
+                } else {
+                    $message = "Hi {$userName}! Your {$planDetails} plan expired on {$expiryDate} ({$daysExpired} days ago) but you still have {$sessionsText} pending. Don't worry, you can extend it now!";
+                }
+            } else {
+                // Expiring soon
+                $headline = 'Plan Validity Expiring Soon';
+                if ($daysUntilExpiry == 0) {
+                    $message = "Hi {$userName}! Your {$planDetails} plan expires today but you still have {$sessionsText} pending. Don't worry, you can extend it now!";
+                } elseif ($daysUntilExpiry == 1) {
+                    $message = "Hi {$userName}! Your {$planDetails} plan expires tomorrow on {$expiryDate} but you still have {$sessionsText} pending. Don't worry, you can extend it now!";
+                } else {
+                    $message = "Hi {$userName}! Your {$planDetails} plan is expiring on {$expiryDate} ({$daysUntilExpiry} days) but you still have {$sessionsText} pending. Don't worry, you can extend it now!";
+                }
+            }
+            
+            $bannerVariant = 'expiring-soon';
+            $primaryCta = [
+                'label' => 'Extend Validity',
+                'action' => 'open_extension_modal',
+                'link' => '#',
+                'icon' => 'fa-calendar-plus',
+                'fallback_link' => route('user.subscription'),
+            ];
+            $secondaryCta = [
+                'label' => 'Buy New Plan',
+                'action' => 'navigate',
+                'link' => route('user.subscription'),
+                'icon' => 'fa-shopping-cart',
+            ];
+        } elseif ($isOutOfSessions) {
             $headline = 'Sessions exhausted';
             $validText = optional($displaySubscription->valid_until)
                 ? 'valid until ' . Carbon::parse($displaySubscription->valid_until)->format('M d, Y')

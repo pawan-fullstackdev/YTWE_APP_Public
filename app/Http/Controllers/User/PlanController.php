@@ -35,9 +35,10 @@ class PlanController extends Controller
 
         $plans = $plansQuery->get();
         
-        // Get user's plan requests (exclude custom top-ups)
+        // Get user's plan requests (exclude custom top-ups/extensions)
         $planRequests = PlanRequest::where('user_id', $user->id)
             ->whereNull('custom_sessions')
+            ->whereNull('custom_days')
             ->pluck('status', 'plan_id')
             ->toArray();
         
@@ -52,23 +53,38 @@ class PlanController extends Controller
 
         $activePlanId = $activeSubscription ? $activeSubscription->plan_id : null;
 
-        $customTopUpSubscription = $activeSubscription;
+        $extensionEligibleSubscription = $user->subscriptions()
+            ->where('status', 'active')
+            ->where('remaining_sessions', '>', 0)
+            ->with('plan')
+            ->orderByDesc('activated_at')
+            ->orderByDesc('created_at')
+            ->first();
 
-        $latestCustomTopUpRequest = PlanRequest::where('user_id', $user->id)
-            ->whereNotNull('custom_sessions')
+        $latestExtensionRequest = PlanRequest::where('user_id', $user->id)
+            ->whereNotNull('custom_days')
             ->orderByDesc('requested_at')
             ->first();
 
-        $canRequestCustomTopUp = $customTopUpSubscription
-            && (!$latestCustomTopUpRequest || $latestCustomTopUpRequest->status !== 'pending');
+        // Calculate days remaining for extension eligibility
+        $daysRemaining = null;
+        if ($extensionEligibleSubscription && $extensionEligibleSubscription->valid_until) {
+            $daysRemaining = now()->diffInDays($extensionEligibleSubscription->valid_until, false);
+        }
+
+        $canRequestExtension = $extensionEligibleSubscription
+            && $extensionEligibleSubscription->remaining_sessions > 0
+            && ($daysRemaining !== null && $daysRemaining <= 2)
+            && (!$latestExtensionRequest || $latestExtensionRequest->status !== 'pending');
 
         return view('user.plans.index', compact(
             'plans',
             'planRequests',
             'activePlanId',
-            'customTopUpSubscription',
-            'latestCustomTopUpRequest',
-            'canRequestCustomTopUp'
+            'extensionEligibleSubscription',
+            'latestExtensionRequest',
+            'canRequestExtension',
+            'daysRemaining'
         ));
     }
     
@@ -122,15 +138,19 @@ class PlanController extends Controller
         }
     }
 
-    public function requestCustomTopUp(Request $request)
+    /**
+     * Request validity extension for active subscription
+     */
+    public function requestValidityExtension(Request $request)
     {
         $user = Auth::user();
 
         $validated = $request->validate([
-            'custom_sessions' => 'required|integer|min:1|max:10',
+            'custom_days' => 'required|integer|min:1|max:90',
             'message' => 'nullable|string|max:500',
         ]);
 
+        // Find active subscription
         $subscription = $user->subscriptions()
             ->where('status', 'active')
             ->where(function ($query) {
@@ -142,16 +162,31 @@ class PlanController extends Controller
             ->first();
 
         if (!$subscription) {
-            return back()->with('error', 'You do not have an active subscription eligible for a top-up.');
+            return back()->with('error', 'You do not have an active subscription eligible for validity extension.');
         }
 
-        $hasPendingCustomRequest = PlanRequest::where('user_id', $user->id)
-            ->whereNotNull('custom_sessions')
+        // Check eligibility: Must have more than 4 sessions remaining
+        if ($subscription->remaining_sessions <= 4) {
+            return back()->with('error', 'Validity extension requires more than 4 sessions remaining. You currently have ' . $subscription->remaining_sessions . ' sessions.');
+        }
+
+        // Check eligibility: Validity must be expiring soon (≤ 3 days) or expired
+        $daysRemaining = $subscription->valid_until 
+            ? now()->diffInDays($subscription->valid_until, false) 
+            : PHP_INT_MAX;
+
+        if ($daysRemaining > 3) {
+            return back()->with('error', 'Validity extension is only available when your plan expires within 3 days. You have ' . $daysRemaining . ' days remaining.');
+        }
+
+        // Check for pending validity extension request
+        $hasPendingRequest = PlanRequest::where('user_id', $user->id)
+            ->whereNotNull('custom_days')
             ->where('status', 'pending')
             ->exists();
 
-        if ($hasPendingCustomRequest) {
-            return back()->with('error', 'You already have a pending custom top-up request.');
+        if ($hasPendingRequest) {
+            return back()->with('error', 'You already have a pending validity extension request.');
         }
 
         DB::beginTransaction();
@@ -162,7 +197,7 @@ class PlanController extends Controller
                 'subscription_id' => $subscription->id,
                 'status' => 'pending',
                 'message' => $validated['message'] ?? null,
-                'custom_sessions' => $validated['custom_sessions'],
+                'custom_days' => $validated['custom_days'],
                 'requested_at' => now(),
             ]);
 
@@ -176,10 +211,10 @@ class PlanController extends Controller
 
             DB::commit();
 
-            return back()->with('success', 'Your custom top-up request has been sent to the admin. You will receive a confirmation email shortly.');
+            return back()->with('success', 'Your validity extension request has been sent to the admin. You will receive a confirmation email shortly.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Failed to send custom top-up request: ' . $e->getMessage());
+            return back()->with('error', 'Failed to send validity extension request: ' . $e->getMessage());
         }
     }
 }

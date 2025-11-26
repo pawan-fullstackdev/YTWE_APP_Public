@@ -143,7 +143,7 @@
             <!-- HEADER -->
             <div class="email-header" style="text-align:center;">
                 <a href="{{ config('app.url') }}" style="display:inline-block;">
-                    <img src="https://yogatimewithprachi.com/wp-content/uploads/elementor/thumbs/YTWP-Logo-min-rb0jbqh3h209pmkh8jsuiijia0qxf6nhutedg08ti4.png" alt="Yoga Time With Prachi Logo">
+                    <img src="{{ asset('storage/YTWP-Logo.webp') }}" alt="Yoga Time With Prachi Logo">
                 </a>
                 <h2 style="text-align:center;">Yoga Time With Prachi</h2>
             </div>

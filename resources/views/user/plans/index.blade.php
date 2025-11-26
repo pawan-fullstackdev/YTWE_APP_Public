@@ -176,26 +176,26 @@
         @endforelse
     </div>
 
-    @if($customTopUpSubscription)
-        <div class="bg-white rounded-xl shadow-lg border border-red-100 overflow-hidden">
-            <div class="bg-gradient-to-r from-red-50 via-red-50 to-white px-6 py-4 flex items-center justify-between">
+    @if($extensionEligibleSubscription && $canRequestExtension)
+        <div class="bg-white rounded-xl shadow-lg border border-orange-100 overflow-hidden">
+            <div class="bg-gradient-to-r from-orange-50 via-orange-50 to-white px-6 py-4 flex items-center justify-between">
                 <div>
-                    <h2 class="text-2xl font-bold text-red-700 flex items-center gap-2">
-                        <i class="fas fa-layer-group"></i>
-                        Custom Session Top-Up
+                    <h2 class="text-2xl font-bold text-orange-700 flex items-center gap-2">
+                        <i class="fas fa-calendar-plus"></i>
+                        Extend Plan Validity
                     </h2>
-                    <p class="text-sm text-gray-600 mt-1">Add extra sessions on top of your current plan without changing the validity.</p>
+                    <p class="text-sm text-gray-600 mt-1">Extend your plan validity to keep using your remaining sessions.</p>
                 </div>
                 <div class="hidden md:flex flex-col text-right text-xs text-gray-600">
-                    <span>Current Plan: <strong class="text-gray-900">{{ optional($customTopUpSubscription->plan)->name ?? '—' }}</strong></span>
-                    <span>Remaining Sessions: <strong class="text-gray-900">{{ $customTopUpSubscription->remaining_sessions }}</strong></span>
-                    <span>Valid until: <strong class="text-gray-900">{{ optional($customTopUpSubscription->valid_until)->format('d M Y') ?? 'No expiry' }}</strong></span>
+                    <span>Current Plan: <strong class="text-gray-900">{{ optional($extensionEligibleSubscription->plan)->name ?? '—' }}</strong></span>
+                    <span>Remaining Sessions: <strong class="text-gray-900">{{ $extensionEligibleSubscription->remaining_sessions }}</strong></span>
+                    <span>Expires: <strong class="text-red-600">{{ optional($extensionEligibleSubscription->valid_until)->format('d M Y') ?? 'No expiry' }}</strong></span>
                 </div>
             </div>
 
             <div class="px-6 py-6 space-y-6">
-                @include('user.plans.partials.custom-top-up-form', [
-                    'latestCustomTopUpRequest' => $latestCustomTopUpRequest,
+                @include('user.plans.partials.validity-extension-form', [
+                    'latestExtensionRequest' => $latestExtensionRequest,
                 ])
             </div>
         </div>

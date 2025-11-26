@@ -8,6 +8,8 @@ use App\Models\SubscriptionHistory;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\TrialActivatedNotification;
 
 class SubscriptionLifecycleService
 {
@@ -68,6 +70,21 @@ class SubscriptionLifecycleService
                     ['requested_mode' => $context['mode'] ?? 'queue']
                 ),
             ]);
+
+            // Send Trial Activation Email if source is free_trial
+            if (($context['meta']['source'] ?? '') === 'free_trial') {
+                try {
+                    $adminEmail = config('mail.admin_to') ?? config('mail.from.address');
+                    Mail::to($user->email)
+                        ->bcc($adminEmail)
+                        ->send(new TrialActivatedNotification($user, $plan));
+                } catch (\Throwable $e) {
+                    \Log::error('Failed to send trial activation email', [
+                        'user_id' => $user->id,
+                        'error' => $e->getMessage()
+                    ]);
+                }
+            }
 
             return $subscription;
         });

@@ -59,30 +59,49 @@ class SubscriptionController extends Controller
             ->orderBy('created_at', 'desc')
             ->paginate(10);
 
-        $customTopUpRequests = PlanRequest::with(['subscription.plan'])
+        $extensionRequests = PlanRequest::with(['subscription.plan'])
             ->where('user_id', $user->id)
-            ->whereNotNull('custom_sessions')
+            ->where(function ($query) {
+                $query->whereNotNull('custom_days')
+                      ->orWhereNotNull('custom_sessions');
+            })
             ->orderByDesc('requested_at')
             ->get();
         
-        $customTopUpSubscription = $user->subscriptions()
+        $extensionEligibleSubscription = $user->subscriptions()
             ->where('status', 'active')
-            ->where(function ($query) {
-                $query->whereNull('valid_until')
-                    ->orWhere('valid_until', '>=', now());
-            })
+            ->where('remaining_sessions', '>', 4) // Must have more than 4 sessions
             ->with('plan')
             ->orderByDesc('activated_at')
             ->orderByDesc('created_at')
             ->first();
 
-        $latestCustomTopUpRequest = PlanRequest::where('user_id', $user->id)
-            ->whereNotNull('custom_sessions')
+        // If no active subscription found, check for expired ones with sessions
+        if (!$extensionEligibleSubscription) {
+            $extensionEligibleSubscription = $user->subscriptions()
+                ->where('status', 'expired')
+                ->where('remaining_sessions', '>', 4) // Must have more than 4 sessions
+                ->with('plan')
+                ->orderByDesc('valid_until')
+                ->orderByDesc('created_at')
+                ->first();
+        }
+
+        $latestExtensionRequest = PlanRequest::where('user_id', $user->id)
+            ->whereNotNull('custom_days')
             ->orderByDesc('requested_at')
             ->first();
 
-        $canRequestCustomTopUp = $customTopUpSubscription
-            && (!$latestCustomTopUpRequest || $latestCustomTopUpRequest->status !== 'pending');
+        // Calculate days remaining for extension eligibility
+        $daysRemaining = null;
+        if ($extensionEligibleSubscription && $extensionEligibleSubscription->valid_until) {
+            $daysRemaining = now()->diffInDays($extensionEligibleSubscription->valid_until, false);
+        }
+
+        $canRequestExtension = $extensionEligibleSubscription
+            && $extensionEligibleSubscription->remaining_sessions > 4
+            && ($daysRemaining !== null && $daysRemaining <= 3)
+            && (!$latestExtensionRequest || $latestExtensionRequest->status !== 'pending');
         
         // Get available plans for renewal/upgrade
         $isFirstTimeUser = !$user->subscriptions()->exists();
@@ -115,10 +134,11 @@ class SubscriptionController extends Controller
             'availablePlans',
             'pendingOrders',
             'paidTrialPlanId',
-            'customTopUpRequests',
-            'customTopUpSubscription',
-            'latestCustomTopUpRequest',
-            'canRequestCustomTopUp'
+            'extensionRequests',
+            'extensionEligibleSubscription',
+            'latestExtensionRequest',
+            'canRequestExtension',
+            'daysRemaining'
         ));
     }
 

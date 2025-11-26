@@ -134,16 +134,40 @@ class ReportsController extends Controller
         $filename = 'trials_' . now()->format('Ymd_His') . '.csv';
 
         return $this->streamCsv($filename, function ($output) use ($rows) {
-            fputcsv($output, ['Student', 'Email', 'Type', 'Profession', 'Yoga Level', 'Medical Conditions', 'Created At']);
+            fputcsv($output, [
+                'Student', 
+                'Email', 
+                'Phone',
+                'City',
+                'Type', 
+                'Profession', 
+                'Yoga Level', 
+                'Medical Conditions',
+                'Primary Goal',
+                'Goal Details',
+                'Nutrition Interest',
+                'Referral Source',
+                'Industry Association',
+                'Association Details',
+                'Created At'
+            ]);
             foreach ($rows as $trial) {
                 $meta = $trial->meta ?? [];
                 fputcsv($output, [
-                    optional($trial->user)->name,
-                    optional($trial->user)->email,
+                    $trial->name ?? optional($trial->user)->name,
+                    $trial->email ?? optional($trial->user)->email,
+                    $trial->phone ?: '',
+                    $trial->city ?: '',
                     $trial->type,
                     $meta['profession'] ?? '',
                     $meta['yoga_level'] ?? '',
-                    $trial->medical_conditions,
+                    $trial->medical_conditions ?: '',
+                    $meta['reason'] ?? '',
+                    $meta['reason_other'] ?? '',
+                    $meta['nutrition_interest'] ?? '',
+                    $meta['referral_source'] ?? '',
+                    $meta['fitness_association'] ?? '',
+                    $meta['fitness_association_other'] ?? '',
                     optional($trial->created_at)->format('Y-m-d H:i'),
                 ]);
             }

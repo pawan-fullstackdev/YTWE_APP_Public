@@ -256,15 +256,15 @@
         </div>
     @endif
 
-    <!-- Custom Top-Up Requests -->
+    <!-- Validity Extension Requests -->
     <div class="mt-10 bg-white shadow-md rounded-lg overflow-hidden">
-        <div class="px-6 py-4 border-b bg-gradient-to-r from-red-50 to-white flex items-center justify-between">
+        <div class="px-6 py-4 border-b bg-gradient-to-r from-orange-50 to-white flex items-center justify-between">
             <div>
                 <h2 class="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                    <i class="fas fa-layer-group text-red-600"></i>
-                    Custom Top-Up Requests
+                    <i class="fas fa-calendar-plus text-orange-600"></i>
+                    Validity Extension Requests
                 </h2>
-                <p class="text-xs text-gray-500 mt-1">Review recently requested additional sessions.</p>
+                <p class="text-xs text-gray-500 mt-1">Review recently requested validity extensions.</p>
             </div>
         </div>
 
@@ -273,7 +273,7 @@
                 <thead class="bg-gray-50">
                     <tr>
                         <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">User</th>
-                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Sessions</th>
+                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Days Requested</th>
                         <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Plan</th>
                         <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Requested At</th>
                         <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Processed At</th>
@@ -297,11 +297,11 @@
                                 <div class="text-xs text-gray-500">{{ optional($request->user)->email ?? '—' }}</div>
                             </td>
                             <td class="px-6 py-4 text-sm text-gray-800">
-                                <span class="font-semibold">{{ $request->custom_sessions }}</span>
+                                <span class="font-semibold">{{ $request->custom_days }} days</span>
                             </td>
                             <td class="px-6 py-4 text-sm text-gray-800">
                                 <div class="font-medium">{{ optional(optional($request->subscription)->plan)->name ?? '—' }}</div>
-                                <div class="text-xs text-gray-500">Remaining: {{ optional($request->subscription)->remaining_sessions ?? '—' }}</div>
+                                <div class="text-xs text-gray-500">Expires: {{ optional(optional($request->subscription)->valid_until)->format('d M Y') ?? '—' }}</div>
                             </td>
                             <td class="px-6 py-4 text-sm text-gray-800">{{ optional($request->requested_at)->format('d M Y, h:i A') ?? '—' }}</td>
                             <td class="px-6 py-4 text-sm text-gray-800">{{ optional($request->processed_at)->format('d M Y, h:i A') ?? '—' }}</td>
@@ -324,7 +324,7 @@
                         <tr>
                             <td colspan="8" class="px-6 py-12 text-center text-gray-500">
                                 <i class="fas fa-clipboard-list text-3xl text-gray-300 mb-3"></i>
-                                <p>No custom top-up requests found.</p>
+                                <p>No validity extension requests found.</p>
                             </td>
                         </tr>
                     @endforelse

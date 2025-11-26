@@ -16,9 +16,19 @@ class SubscriptionPaymentFailedNotification extends Notification implements Shou
         $this->payment->loadMissing(['order.plan', 'user']);
     }
 
-    public function via($notifiable): array
+    public function via($notifiable)
     {
-        return ['database'];
+        return ['database', 'broadcast'];
+    }
+
+    public function toBroadcast($notifiable)
+    {
+        return new \Illuminate\Notifications\Messages\BroadcastMessage([
+            'title' => $this->payment->user->name . ' payment failed',
+            'body' => $this->payment->error_description ?? 'Payment failed',
+            'type' => 'payment_failed',
+            'payment_id' => $this->payment->id,
+        ]);
     }
 
     public function toDatabase($notifiable): array

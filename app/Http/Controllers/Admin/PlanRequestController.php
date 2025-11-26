@@ -36,6 +36,7 @@ class PlanRequestController extends Controller
                 'requested_at' => optional($planRequest->requested_at)->toIso8601String(),
                 'processed_at' => optional($planRequest->processed_at)->toIso8601String(),
                 'custom_sessions' => $planRequest->custom_sessions,
+                'custom_days' => $planRequest->custom_days,
             ],
             'user' => [
                 'id' => $planRequest->user->id,
@@ -56,7 +57,7 @@ class PlanRequestController extends Controller
                 'remaining_sessions' => $planRequest->subscription->remaining_sessions,
                 'valid_until' => optional($planRequest->subscription->valid_until)->toIso8601String(),
             ] : null,
-            'available_plans' => $isCustomTopUp
+            'available_plans' => ($isCustomTopUp || $planRequest->isValidityExtension())
                 ? []
                 : Plan::orderBy('name')
                 ->get()
@@ -67,6 +68,7 @@ class PlanRequestController extends Controller
                     'sessions' => $plan->sessions,
                 ]),
             'is_custom_top_up' => $isCustomTopUp,
+            'is_validity_extension' => $planRequest->isValidityExtension(),
         ]);
     }
 
@@ -79,13 +81,14 @@ class PlanRequestController extends Controller
         }
 
         $isCustomTopUp = $planRequest->isCustomTopUp();
+        $isValidityExtension = $planRequest->isValidityExtension();
 
         $rules = [
             'action' => 'required|in:approve,reject',
             'notes' => 'nullable|string|max:500',
         ];
 
-        if (!$isCustomTopUp) {
+        if (!$isCustomTopUp && !$isValidityExtension) {
             $rules['plan_id'] = 'required_if:action,approve|exists:plans,id';
             $rules['mode'] = 'nullable|in:queue,upgrade,start_now';
         }
@@ -94,8 +97,88 @@ class PlanRequestController extends Controller
 
         $admin = Auth::user();
 
-        return DB::transaction(function () use ($planRequest, $validated, $admin, $isCustomTopUp) {
+        return DB::transaction(function () use ($planRequest, $validated, $admin, $isCustomTopUp, $isValidityExtension) {
             if ($validated['action'] === 'approve') {
+                // Handle Validity Extension
+                if ($isValidityExtension) {
+                    $planRequest->loadMissing('subscription', 'subscription.plan');
+
+                    $subscription = $planRequest->subscription;
+
+                    if (!$subscription) {
+                        $subscription = $planRequest->user->subscriptions()
+                            ->active()
+                            ->orderByDesc('activated_at')
+                            ->orderByDesc('created_at')
+                            ->first();
+                    }
+
+                    if (!$subscription) {
+                        return response()->json([
+                            'message' => 'No subscription found to extend validity.',
+                        ], 422);
+                    }
+
+                    $customDays = (int) ($planRequest->custom_days ?? 0);
+
+                    if ($customDays <= 0) {
+                        return response()->json([
+                            'message' => 'Invalid extension days on this request.',
+                        ], 422);
+                    }
+
+                    $subscription->refresh();
+
+                    // Calculate new validity date
+                    $currentValidUntil = $subscription->valid_until ?? now();
+                    $newValidUntil = \Carbon\Carbon::parse($currentValidUntil)->addDays($customDays);
+
+                    // Update subscription validity
+                $updateData = [
+                    'valid_until' => $newValidUntil,
+                ];
+
+                if ($subscription->status === 'expired') {
+                    $updateData['status'] = 'active';
+                }
+
+                $subscription->update($updateData);
+
+                    // Create history record
+                    SubscriptionHistory::create([
+                        'user_id' => $subscription->user_id,
+                        'subscription_id' => $subscription->id,
+                        'plan_id' => $subscription->plan_id,
+                        'event_type' => 'validity_extension',
+                        'sessions' => 0,
+                        'sessions_used' => 0,
+                        'purchased_at' => now(),
+                        'activated_at' => $subscription->activated_at,
+                        'expires_at' => $newValidUntil,
+                        'meta' => [
+                            'source' => 'admin_plan_request_validity_extension',
+                            'plan_request_id' => $planRequest->id,
+                            'days_extended' => $customDays,
+                            'previous_valid_until' => $currentValidUntil->toDateTimeString(),
+                        ],
+                    ]);
+
+                    $planRequest->update([
+                        'status' => 'approved',
+                        'subscription_id' => $subscription->id,
+                        'admin_notes' => $validated['notes'] ?? null,
+                        'processed_at' => now(),
+                        'processed_by' => optional($admin)->id,
+                    ]);
+
+                    return response()->json([
+                        'message' => "Validity extended by {$customDays} days successfully.",
+                        'subscription_id' => $subscription->id,
+                        'new_valid_until' => $newValidUntil->format('Y-m-d'),
+                    ]);
+                }
+
+                // Handle Custom Session Top-Up (keep for backward compatibility)
                 if ($isCustomTopUp) {
                     $planRequest->loadMissing('subscription', 'subscription.plan');
 

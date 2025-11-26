@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
@@ -98,6 +98,31 @@
                 margin-left: 0;
             }
         }
+        @media (max-width: 1024px) {
+            .sidebar {
+                transform: translateX(-100%);
+                transition: transform 0.3s ease;
+            }
+            .sidebar.show {
+                transform: translateX(0);
+            }
+            .main-content {
+                margin-left: 0;
+            }
+        }
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 30;
+        }
+        .sidebar-backdrop.show {
+            display: block;
+        }
     </style>
 </head>
 
@@ -107,11 +132,15 @@
         $unreadNotificationsCount = $admin ? $admin->unreadNotifications()->count() : 0;
         $recentNotifications = $admin ? $admin->notifications()->latest()->limit(5)->get() : collect();
     @endphp
+    
+    <!-- Backdrop for mobile sidebar -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
        <!-- ✅ Logo Section -->
-<div class="p-6 border-b border-red-700 flex-shrink-0 min-h-[120px] flex items-center">
-    <a href="{{ route('dashboard') }}" class="flex items-center space-x-3 hover:opacity-90 transition w-full">
+<div class="p-6 border-b border-red-700 flex-shrink-0 min-h-[120px] flex items-center justify-between">
+    <a href="{{ route('dashboard') }}" class="flex items-center space-x-3 hover:opacity-90 transition">
         @php
             $logoPath = 'storage/YTWP-Logo.webp';
         @endphp
@@ -129,6 +158,13 @@
             <p class="text-xs text-red-200">With Prachi</p>
         </div>
     </a>
+    
+    <!-- Close button for mobile/tablet -->
+    <button id="sidebar-close-btn" class="lg:hidden text-white hover:text-red-200 p-2">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+    </button>
 </div>
 
 
@@ -267,7 +303,7 @@
         <header class="bg-white shadow-sm sticky top-0 z-30">
             <div class="flex items-center justify-between px-6 py-4">
                 <!-- Mobile menu button -->
-                <button id="mobile-menu-button" class="md:hidden text-gray-600 hover:text-gray-900">
+                <button id="mobile-menu-button" class="lg:hidden text-gray-600 hover:text-gray-900">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
                     </svg>
@@ -379,13 +415,30 @@
         </main>
     </div>
 
-    <!-- ✅ Mobile Menu Toggle Script -->
+    <!-- Mobile Menu Toggle Script -->
     <script>
         const sidebar = document.getElementById('sidebar');
+        const sidebarBackdrop = document.getElementById('sidebar-backdrop');
         const mobileMenuButton = document.getElementById('mobile-menu-button');
-        if (mobileMenuButton) {
-            mobileMenuButton.addEventListener('click', () => sidebar.classList.toggle('show'));
+        const sidebarCloseBtn = document.getElementById('sidebar-close-btn');
+        
+        function toggleSidebar() {
+            sidebar.classList.toggle('show');
+            sidebarBackdrop.classList.toggle('show');
         }
+        
+        if (mobileMenuButton) {
+            mobileMenuButton.addEventListener('click', toggleSidebar);
+        }
+        
+        if (sidebarBackdrop) {
+            sidebarBackdrop.addEventListener('click', toggleSidebar);
+        }
+        
+        if (sidebarCloseBtn) {
+            sidebarCloseBtn.addEventListener('click', toggleSidebar);
+        }
+
 
         const adminNotificationSummaryUrl = "{{ route('admin.notifications.summary') }}";
         const adminNotificationBadges = document.querySelectorAll('[data-notification-badge="admin"]');
@@ -462,5 +515,58 @@
 
     @stack('modals')
     @stack('scripts')
+<script src="https://js.pusher.com/8.0/pusher.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/laravel-echo@1.11.2/dist/echo.iife.js"></script>
+<script>
+    window.Echo = new Echo({
+        broadcaster: 'pusher',
+        key: '{{ config('broadcasting.connections.pusher.key') }}',
+        cluster: '{{ config('broadcasting.connections.pusher.options.cluster') }}',
+        forceTLS: true,
+        encrypted: true,
+    });
+
+    // Listen for admin-specific notifications
+    Echo.private(`App.Models.User.{{ auth()->id() }}`)
+        .notification((notification) => {
+            // Update badge count
+            const badges = document.querySelectorAll('[data-notification-badge="admin"]');
+            badges.forEach(badge => {
+                if (badge) {
+                    let count = parseInt(badge.textContent) || 0;
+                    count = count + 1;
+                    badge.textContent = count > 9 ? '9+' : count;
+                    badge.classList.remove('hidden');
+                }
+            });
+
+            // Prepend to notification list
+            const list = document.querySelector('[data-notification-list="admin"]');
+            if (list) {
+                const item = document.createElement('a');
+                item.href = '{{ route('admin.notifications.index') }}';
+                item.className = 'block px-4 py-3 hover:bg-gray-50 border-b border-gray-100';
+                item.innerHTML = `
+                    <div class="flex items-start">
+                        <div class="flex-shrink-0">
+                            <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
+                                <i class="fas fa-bell text-red-600 text-base"></i>
+                            </div>
+                        </div>
+                        <div class="ml-3 flex-1">
+                            <div class="flex items-center space-x-2">
+                                <p class="text-sm font-medium text-gray-900">${notification.title ?? 'Notification'}</p>
+                                <span class="px-1.5 py-0.5 bg-red-600 text-white text-[10px] font-semibold rounded-full">NEW</span>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1">${notification.body ?? ''}</p>
+                            <p class="text-xs text-gray-400 mt-1">Just now</p>
+                        </div>
+                    </div>
+                `;
+                list.prepend(item);
+            }
+        });
+</script>
 </body>
 </html>
+

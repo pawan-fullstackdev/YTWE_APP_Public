@@ -11,8 +11,11 @@ class TrialIntake extends Model
 
     protected $fillable = [
         'user_id',
+        'name',
+        'email',
         'type', // free or paid
         'phone',
+        'city',
         'health_goals',
         'injuries',
         'medical_conditions',

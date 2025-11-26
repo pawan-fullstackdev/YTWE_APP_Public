@@ -51,6 +51,46 @@ Route::get('/', function () {
     return redirect()->route('login');
 });
 
+// Public route to fix storage on first deployment (no auth required)
+Route::get('/setup-storage', function () {
+    $results = [];
+    
+    // Create required directories
+    $directories = [
+        storage_path('framework/sessions'),
+        storage_path('framework/views'),
+        storage_path('framework/cache'),
+        storage_path('framework/cache/data'),
+        storage_path('logs'),
+        storage_path('app/public'),
+    ];
+    
+    foreach ($directories as $dir) {
+        if (!file_exists($dir)) {
+            mkdir($dir, 0755, true);
+            $results[] = "✅ Created: " . basename(dirname($dir)) . '/' . basename($dir);
+        } else {
+            $results[] = "ℹ️ Already exists: " . basename(dirname($dir)) . '/' . basename($dir);
+        }
+    }
+    
+    // Create storage link
+    try {
+        if (!file_exists(public_path('storage'))) {
+            app('files')->link(
+                storage_path('app/public'), public_path('storage')
+            );
+            $results[] = "✅ Storage link created";
+        } else {
+            $results[] = "ℹ️ Storage link already exists";
+        }
+    } catch (\Exception $e) {
+        $results[] = "❌ Storage link error: " . $e->getMessage();
+    }
+    
+    return '<html><head><title>Storage Setup</title><style>body{font-family:Arial;padding:40px;background:#f5f5f5;}h1{color:#059669;}pre{background:#fff;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);}</style></head><body><h1>🚀 Storage Setup Complete!</h1><pre>' . implode("\n", $results) . '</pre><p><a href="/" style="color:#059669;font-weight:bold;">→ Go to Login Page</a></p></body></html>';
+});
+
 Route::get('/dashboard', function () {
     // Redirect based on user role
     if (Auth::check()) {
@@ -108,7 +148,7 @@ Route::middleware('auth')->group(function () {
         // Plans
         Route::get('/plans', [\App\Http\Controllers\User\PlanController::class, 'index'])->name('plans.index');
         Route::post('/plans/{plan}/request', [\App\Http\Controllers\User\PlanController::class, 'requestPurchase'])->name('plans.request');
-        Route::post('/plans/custom-top-up', [\App\Http\Controllers\User\PlanController::class, 'requestCustomTopUp'])->name('plans.custom-top-up');
+        Route::post('/plans/extend-validity', [\App\Http\Controllers\User\PlanController::class, 'requestValidityExtension'])->name('plans.extend-validity');
 
         // Trial onboarding flows (first-time users)
         Route::post('/trial-request', [\App\Http\Controllers\User\DashboardController::class, 'submitTrialRequest'])->name('trial.request');
@@ -125,6 +165,10 @@ Route::middleware('auth')->group(function () {
 
     // User recording access routes
     Route::prefix('user')->name('user.')->group(function () {
+        // New route for dashboard recording access
+        Route::post('meetings/{meeting}/recordings/{recording}/request-access', [\App\Http\Controllers\User\RecordingController::class, 'requestAccess'])
+            ->name('recordings.request-access');
+
         Route::post('meetings/{meeting}/recordings/{recording}/request', [\App\Http\Controllers\User\RecordingController::class, 'request'])
             ->name('recordings.request');
 
@@ -148,7 +192,68 @@ Route::middleware('auth')->group(function () {
         Route::get('reports/trials/export', [\App\Http\Controllers\Admin\ReportsController::class, 'exportTrials'])->name('reports.trials.export');
         Route::get('reports/payments/export', [\App\Http\Controllers\Admin\ReportsController::class, 'exportPayments'])->name('reports.payments.export');
         Route::get('reports/meetings/{zoomMeeting}/export', [\App\Http\Controllers\Admin\ReportsController::class, 'exportMeetingAttendance'])->name('reports.meetings.export');
+
+        // ✅ Trial Intakes
+        Route::get('trial-intakes', [\App\Http\Controllers\Admin\TrialIntakeController::class, 'index'])->name('trial-intakes.index');
+        Route::get('trial-intakes/{trialIntake}', [\App\Http\Controllers\Admin\TrialIntakeController::class, 'show'])->name('trial-intakes.show');
+
+        // ✅ Database Backups
+        Route::get('backups', [\App\Http\Controllers\Admin\BackupController::class, 'index'])->name('backups.index');
+        Route::post('backups/create', [\App\Http\Controllers\Admin\BackupController::class, 'create'])->name('backups.create');
+        Route::get('backups/download/{filename}', [\App\Http\Controllers\Admin\BackupController::class, 'download'])->name('backups.download');
+        Route::post('backups/restore', [\App\Http\Controllers\Admin\BackupController::class, 'restore'])->name('backups.restore');
+        Route::delete('backups/delete/{filename}', [\App\Http\Controllers\Admin\BackupController::class, 'delete'])->name('backups.delete');
         
+        // Activity Logs
+        Route::prefix('activity-logs')->name('activity-logs.')->group(function () {
+            // OTP Routes
+            Route::get('/otp/request', [App\Http\Controllers\Admin\ActivityLogOtpController::class, 'showRequestForm'])->name('otp.request');
+            Route::post('/otp/send', [App\Http\Controllers\Admin\ActivityLogOtpController::class, 'sendOtp'])->name('otp.send');
+            Route::get('/otp/verify', [App\Http\Controllers\Admin\ActivityLogOtpController::class, 'showVerifyForm'])->name('otp.verify');
+            Route::post('/otp/verify', [App\Http\Controllers\Admin\ActivityLogOtpController::class, 'verifyOtp'])->name('otp.verify.post');
+            
+            // Fix Storage (For hosting without shell access)
+            Route::get('/fix-storage', function () {
+                $results = [];
+                
+                // Create required directories
+                $directories = [
+                    storage_path('framework/sessions'),
+                    storage_path('framework/views'),
+                    storage_path('framework/cache'),
+                    storage_path('framework/cache/data'),
+                    storage_path('logs'),
+                    storage_path('app/public'),
+                ];
+                
+                foreach ($directories as $dir) {
+                    if (!file_exists($dir)) {
+                        mkdir($dir, 0755, true);
+                        $results[] = "Created: " . basename($dir);
+                    }
+                }
+                
+                // Create storage link
+                try {
+                    if (!file_exists(public_path('storage'))) {
+                        app('files')->link(
+                            storage_path('app/public'), public_path('storage')
+                        );
+                        $results[] = "Storage link created";
+                    } else {
+                        $results[] = "Storage link already exists";
+                    }
+                } catch (\Exception $e) {
+                    $results[] = "Storage link error: " . $e->getMessage();
+                }
+                
+                return implode('<br>', $results) ?: 'All storage directories already exist!';
+            })->name('fix-storage');
+
+            // Main Log View
+            Route::get('/', [App\Http\Controllers\Admin\ActivityLogController::class, 'index'])->name('index');
+        });
+
         // ✅ Maintenance utilities (admin-only)
         Route::post('maintenance/clear-cache', [MaintenanceController::class, 'clearCache'])
             ->name('maintenance.clear-cache');
@@ -277,18 +382,12 @@ Route::middleware('auth')->group(function () {
  * ------------------------------------------------------------------ */
 require __DIR__ . '/auth.php';
 
-/** ------------------------------------------------------------------
- * Test email helper (left intact)
- * ------------------------------------------------------------------ */
-Route::get('/test-email', function () {
-    try {
-        Mail::raw('This is a test email from Yoga Time', function ($message) {
-            $message->to(env('MAIL_FROM_ADDRESS'))
-                ->subject('Yoga Time - SMTP Test');
-        });
-
-        return 'Test email sent successfully to ' . env('MAIL_FROM_ADDRESS');
-    } catch (\Exception $e) {
-        return 'Error: ' . $e->getMessage();
+// Fallback route for storage files (Fix for missing symlink)
+Route::get('/storage/{extra}', function ($extra) {
+    $path = storage_path('app/public/' . $extra);
+    if (file_exists($path)) {
+        return response()->file($path);
     }
-});
+    abort(404);
+})->where('extra', '.*');
+

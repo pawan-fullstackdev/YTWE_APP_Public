@@ -23,11 +23,18 @@ class AuthenticatedSessionController extends Controller
     /**
      * Handle an incoming authentication request.
      */
-    public function store(LoginRequest $request): RedirectResponse
+    public function store(LoginRequest $request)
     {
         $request->authenticate();
 
         $request->session()->regenerate();
+
+        \App\Helpers\ActivityLogger::log(
+            'auth.login.success',
+            'User logged in successfully',
+            'User',
+            auth()->id()
+        );
 
         return redirect()->intended(RouteServiceProvider::HOME);
     }
@@ -37,6 +44,17 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        $user = auth()->user();
+        
+        if ($user) {
+            \App\Helpers\ActivityLogger::log(
+                'auth.logout',
+                'User logged out',
+                'User',
+                $user->id
+            );
+        }
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();

@@ -44,5 +44,11 @@ class AppServiceProvider extends ServiceProvider
                 }
             });
         }
+
+        // Register View Composers
+        \Illuminate\Support\Facades\View::composer(
+            'layouts.user',
+            \App\View\Composers\ExtensionModalComposer::class
+        );
     }
 }

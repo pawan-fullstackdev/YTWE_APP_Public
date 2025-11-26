@@ -108,39 +108,52 @@
                     @enderror
                 </div>
 
-                <!-- Date of Birth -->
+                <!-- Password -->
                 <div>
-                    <label for="date_of_birth" class="sr-only">Date of birth</label>
-                    <input id="date_of_birth"
-                           name="date_of_birth"
-                           type="date"
-                           value="{{ old('date_of_birth') }}"
-                           class="appearance-none rounded-lg block w-full px-4 py-3 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 sm:text-sm transition duration-150 ease-in-out @error('date_of_birth') border-red-300 @enderror"
-                           max="{{ now()->toDateString() }}">
-                    @error('date_of_birth')
+                    <label for="password" class="sr-only">Password</label>
+                    <div class="relative">
+                        <input id="password"
+                               name="password"
+                               type="password"
+                               required
+                               autocomplete="new-password"
+                               class="appearance-none rounded-lg relative block w-full px-4 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:z-10 sm:text-sm transition duration-150 ease-in-out @error('password') border-red-300 @enderror"
+                               placeholder="Password">
+                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                            <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd" />
+                            </svg>
+                        </div>
+                    </div>
+                    @error('password')
                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
 
-                <!-- City -->
+                <!-- Confirm Password -->
                 <div>
-                    <label for="city" class="sr-only">City</label>
-                    <input id="city"
-                           name="city"
-                           type="text"
-                           value="{{ old('city') }}"
-                           class="appearance-none rounded-lg block w-full px-4 py-3 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 sm:text-sm transition duration-150 ease-in-out @error('city') border-red-300 @enderror"
-                           placeholder="City (optional)">
-                    @error('city')
-                        <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
-                    @enderror
+                    <label for="password_confirmation" class="sr-only">Confirm Password</label>
+                    <div class="relative">
+                        <input id="password_confirmation"
+                               name="password_confirmation"
+                               type="password"
+                               required
+                               autocomplete="new-password"
+                               class="appearance-none rounded-lg relative block w-full px-4 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:z-10 sm:text-sm transition duration-150 ease-in-out"
+                               placeholder="Confirm Password">
+                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                            <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd" />
+                            </svg>
+                        </div>
+                    </div>
                 </div>
             </div>
 
             <div class="space-y-3">
-                <p class="text-sm text-gray-600">After submitting, we'll email you an activation link to verify your email and set your password.</p>
+                <p class="text-sm text-gray-600">By registering, you agree to our Terms of Service and Privacy Policy.</p>
                 <button type="submit" class="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition duration-150 ease-in-out">
-                    Request Activation
+                    Register
                 </button>
             </div>
         </form>

@@ -7,16 +7,90 @@ use App\Models\Recording;
 use App\Models\RecordingAccess;
 use App\Models\ZoomMeeting;
 use App\Services\SubscriptionUsageService;
+use App\Services\RecordingAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class RecordingController extends Controller
 {
     protected SubscriptionUsageService $subscriptionUsageService;
+    protected RecordingAccessService $recordingAccessService;
 
-    public function __construct(SubscriptionUsageService $subscriptionUsageService)
-    {
+    public function __construct(
+        SubscriptionUsageService $subscriptionUsageService,
+        RecordingAccessService $recordingAccessService
+    ) {
         $this->subscriptionUsageService = $subscriptionUsageService;
+        $this->recordingAccessService = $recordingAccessService;
+    }
+
+    /**
+     * Request access to a recording (new method for dashboard recordings)
+     */
+    public function requestAccess(Request $request, ZoomMeeting $meeting, Recording $recording)
+    {
+        $user = Auth::user();
+
+        // Verify recording belongs to meeting
+        if ($recording->zoom_meeting_id !== $meeting->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid recording for this meeting.'
+            ], 400);
+        }
+
+        // Check if recording is available (within 48 hours)
+        if (!$this->recordingAccessService->isRecordingAvailable($recording)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This recording is no longer available. Recordings are only accessible for 48 hours.'
+            ], 400);
+        }
+
+        // Check if user already has active access
+        if ($this->recordingAccessService->hasActiveAccess($user, $recording)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You already have active access to this recording.'
+            ], 400);
+        }
+
+        // Check if user can access (has active subscription with sessions)
+        if (!$this->recordingAccessService->canUserAccessRecording($user, $recording)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You don\'t have any active sessions. Please purchase a plan to access recordings.',
+                'redirect' => route('user.plans.index')
+            ], 403);
+        }
+
+        try {
+            // Grant access and deduct session
+            $access = $this->recordingAccessService->grantAccess($user, $recording);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Access granted! You can watch this recording for the next 24 hours.',
+                'access' => [
+                    'expires_at' => $access->access_expires_at->toIso8601String(),
+                    'remaining_hours' => $access->remainingHours(),
+                ]
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Recording access request failed', [
+                'user_id' => $user->id,
+                'recording_id' => $recording->id,
+                'meeting_id' => $meeting->id,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage() ?: 'Failed to grant access. Please try again or contact support.'
+            ], 500);
+        }
     }
 
     public function request(Request $request, ZoomMeeting $meeting, Recording $recording)

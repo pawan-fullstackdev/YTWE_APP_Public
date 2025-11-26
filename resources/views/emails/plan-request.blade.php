@@ -118,20 +118,34 @@
                     <span class="label">Plan Name:</span>
                     <span class="value">{{ optional($planRequest->plan)->name ?? 'Custom Top-up' }}</span>
                 </div>
-                @if(!$planRequest->isCustomTopUp())
+                @if($planRequest->isValidityExtension())
                     <div class="info-row">
-                        <span class="label">Price:</span>
-                        <span class="value">₹{{ number_format(optional($planRequest->plan)->price ?? 0, 2) }}</span>
+                        <span class="label">Request Type:</span>
+                        <span class="value" style="color: #ea580c; font-weight: bold;">Validity Extension</span>
                     </div>
                     <div class="info-row">
-                        <span class="label">Sessions:</span>
-                        <span class="value">{{ optional($planRequest->plan)->sessions }}</span>
+                        <span class="label">Requested Days:</span>
+                        <span class="value">{{ $planRequest->custom_days }} days</span>
                     </div>
+                    @if($planRequest->subscription)
+                        <div class="info-row">
+                            <span class="label">Current Expiry:</span>
+                            <span class="value">{{ optional($planRequest->subscription->valid_until)->format('M d, Y') ?? '—' }}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="label">New Expiry (Est.):</span>
+                            <span class="value">{{ optional($planRequest->subscription->valid_until)->addDays($planRequest->custom_days)->format('M d, Y') }}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="label">Remaining Sessions:</span>
+                            <span class="value">{{ $planRequest->subscription->remaining_sessions }}</span>
+                        </div>
+                    @endif
+                @elseif($planRequest->isCustomTopUp())
                     <div class="info-row">
-                        <span class="label">Validity:</span>
-                        <span class="value">{{ optional($planRequest->plan)->validity_days }} days</span>
+                        <span class="label">Request Type:</span>
+                        <span class="value" style="color: #dc2626; font-weight: bold;">Session Top-Up</span>
                     </div>
-                @else
                     <div class="info-row">
                         <span class="label">Requested Sessions:</span>
                         <span class="value">{{ $planRequest->custom_sessions }}</span>
@@ -146,6 +160,19 @@
                             <span class="value">{{ $planRequest->subscription->remaining_sessions }}</span>
                         </div>
                     @endif
+                @else
+                    <div class="info-row">
+                        <span class="label">Price:</span>
+                        <span class="value">₹{{ number_format(optional($planRequest->plan)->price ?? 0, 2) }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="label">Sessions:</span>
+                        <span class="value">{{ optional($planRequest->plan)->sessions }}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="label">Validity:</span>
+                        <span class="value">{{ optional($planRequest->plan)->validity_days }} days</span>
+                    </div>
                 @endif
             </div>
             

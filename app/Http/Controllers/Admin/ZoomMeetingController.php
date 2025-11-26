@@ -1002,11 +1002,18 @@ class ZoomMeetingController extends Controller
                 continue;
             }
 
-            $recordingsByMeeting[$meeting->id] = $this->zoomService->getCloudRecordingsForMeeting(
+            $recordings = $this->zoomService->getCloudRecordingsForMeeting(
                 $primaryIdentifier,
                 $meeting->meeting_id,
                 $meeting->start_time
             );
+
+            // Add meeting password to each recording file
+            foreach ($recordings as &$recording) {
+                $recording['meeting_password'] = $meeting->password;
+            }
+
+            $recordingsByMeeting[$meeting->id] = $recordings;
         }
 
         return view('admin.zoom-meetings.recordings', [
@@ -1035,20 +1042,35 @@ class ZoomMeetingController extends Controller
         }
     }
 
+
     /**
      * Delete a meeting from Zoom + database.
      */
     public function destroy(ZoomMeeting $zoomMeeting)
     {
         try {
+            // Try to delete from Zoom (will succeed even if already deleted due to 3001 handling)
             $this->zoomService->deleteMeeting($zoomMeeting->meeting_id);
+            
+            // Soft delete from database
+            $zoomMeeting->update(['sync_status' => 'deleted_on_zoom']);
             $zoomMeeting->delete();
 
             return redirect()->route('admin.zoom-meetings.index')
                 ->with('success', 'Meeting deleted from Zoom and database.');
+                
         } catch (\Exception $e) {
-            Log::error('Zoom delete failed', ['error' => $e->getMessage()]);
-            return back()->with('error', 'Failed to delete meeting: ' . $e->getMessage());
+            Log::error('Zoom delete failed', [
+                'meeting_id' => $zoomMeeting->meeting_id,
+                'error' => $e->getMessage()
+            ]);
+            
+            // If Zoom API fails, still soft-delete locally
+            $zoomMeeting->update(['sync_status' => 'error']);
+            $zoomMeeting->delete();
+            
+            return redirect()->route('admin.zoom-meetings.index')
+                ->with('warning', 'Meeting removed from dashboard (Zoom sync may have failed)');
         }
     }
 

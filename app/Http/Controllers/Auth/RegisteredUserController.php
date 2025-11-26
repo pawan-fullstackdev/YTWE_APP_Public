@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -33,31 +34,47 @@ class RegisteredUserController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', 'regex:/^[\pL\s.]+$/u'],
-            'email' => ['required', 'string', 'email:rfc,dns', 'max:255', 'unique:'.User::class],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:'.User::class],
             'phone' => ['required', 'string', 'regex:/^\+\d{1,3}\d{7,12}$/'],
-            'date_of_birth' => ['nullable', 'date', 'before:today'],
-            'city' => ['nullable', 'string', 'max:255'],
+            'password' => ['required', 'confirmed', \Illuminate\Validation\Rules\Password::defaults()],
         ]);
 
         $user = User::create([
             'name' => trim($validated['name']),
             'email' => $validated['email'],
             'phone' => $validated['phone'],
-            'date_of_birth' => $validated['date_of_birth'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'password' => Str::random(32),
+            'password' => $validated['password'],
         ]);
 
         // Notify admin about new registration (if configured)
-        if (config('mail.admin_to')) {
-            Mail::to(config('mail.admin_to'))->send(new AdminUserRegisteredMail($user));
+        try {
+            if (config('mail.admin_to')) {
+                Mail::to(config('mail.admin_to'))->send(new AdminUserRegisteredMail($user));
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('Failed to send admin registration notification', [
+                'error' => $e->getMessage(),
+                'user_id' => $user->id
+            ]);
         }
 
-        event(new Registered($user));
+        // Generate email verification URL
+        $verificationUrl = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(60),
+            ['id' => $user->getKey(), 'hash' => sha1($user->getEmailForVerification())]
+        );
 
-        // Send password reset link so user can set their password
-        Password::sendResetLink(['email' => $user->email]);
+        // Send welcome email with verification link
+        try {
+            Mail::to($user->email)->send(new \App\Mail\WelcomeUser($user, $verificationUrl));
+        } catch (\Throwable $e) {
+            \Log::warning('Failed to send welcome email', [
+                'error' => $e->getMessage(),
+                'user_id' => $user->id
+            ]);
+        }
 
-        return redirect()->route('login')->with('status', 'We have emailed you an activation link to verify your email and set your password.');
+        return redirect()->route('login')->with('status', 'Registration successful! Please check your email to verify your account.');
     }
 }

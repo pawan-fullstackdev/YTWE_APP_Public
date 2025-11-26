@@ -74,12 +74,27 @@ class ZoomController extends Controller
     public function destroy(ZoomMeeting $zoom)
     {
         try {
+            // Try to delete from Zoom (will succeed even if already deleted due to 3001 handling)
             $this->zoomService->deleteMeeting($zoom->meeting_id);
+            
+            // Soft delete from database
+            $zoom->update(['sync_status' => 'deleted_on_zoom']);
             $zoom->delete();
 
             return redirect()->route('zoom.index')->with('success', 'Meeting deleted successfully!');
+            
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to delete meeting: ' . $e->getMessage());
+            Log::error('Failed to delete meeting', [
+                'meeting_id' => $zoom->meeting_id,
+                'error' => $e->getMessage()
+            ]);
+            
+            // If Zoom API fails, still soft-delete locally
+            $zoom->update(['sync_status' => 'error']);
+            $zoom->delete();
+            
+            return redirect()->route('zoom.index')
+                ->with('warning', 'Meeting removed from dashboard (Zoom sync may have failed)');
         }
     }
 
@@ -89,8 +104,12 @@ class ZoomController extends Controller
             $zoomData = $this->zoomService->listMeetings('scheduled');
             $meetings = $zoomData['meetings'] ?? [];
 
+            // Get all Zoom meeting IDs
+            $zoomMeetingIds = collect($meetings)->pluck('id')->toArray();
+
+            // Update/Create meetings from Zoom
             foreach ($meetings as $meeting) {
-                ZoomMeeting::updateOrCreate(
+                ZoomMeeting::withTrashed()->updateOrCreate(
                     ['meeting_id' => $meeting['id']],
                     [
                         'topic' => $meeting['topic'],
@@ -98,11 +117,28 @@ class ZoomController extends Controller
                         'duration' => $meeting['duration'],
                         'join_url' => $meeting['join_url'],
                         'created_by' => Auth::id(),
+                        'sync_status' => 'synced',
+                        'last_synced_at' => now(),
+                        'deleted_at' => null, // Restore if was soft-deleted
                     ]
                 );
             }
 
-            return back()->with('success', 'Meetings synced successfully!');
+            // Mark meetings deleted on Zoom (soft delete them)
+            $deletedCount = ZoomMeeting::whereNotIn('meeting_id', $zoomMeetingIds)
+                ->whereNull('deleted_at')
+                ->update([
+                    'sync_status' => 'deleted_on_zoom',
+                    'deleted_at' => now(),
+                ]);
+
+            $syncedCount = count($meetings);
+            $message = "Synced {$syncedCount} meeting(s) successfully!";
+            if ($deletedCount > 0) {
+                $message .= " {$deletedCount} meeting(s) were deleted on Zoom.";
+            }
+
+            return back()->with('success', $message);
         } catch (\Exception $e) {
             Log::error('Failed to sync meetings', ['error' => $e->getMessage()]);
             return back()->with('error', 'Failed to sync meetings: ' . $e->getMessage());

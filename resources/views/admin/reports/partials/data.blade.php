@@ -71,9 +71,16 @@
                         <tr>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">City</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Profession</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Yoga Level</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Medical Conditions</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Primary Goal</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nutrition Interest</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Referral Source</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Industry Association</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created</th>
                         </tr>
                     </thead>
@@ -81,16 +88,45 @@
                         @forelse($trials as $trial)
                             @php $meta = $trial->meta ?? []; @endphp
                             <tr class="hover:bg-gray-50 transition duration-150">
-                                <td class="px-6 py-4 font-medium text-gray-900">{{ optional($trial->user)->name }}</td>
-                                <td class="px-6 py-4">{{ optional($trial->user)->email }}</td>
-                                <td class="px-6 py-4 text-xs uppercase text-gray-600">{{ $trial->type }}</td>
-                                <td class="px-6 py-4">{{ $meta['profession'] ?? '' }}</td>
-                                <td class="px-6 py-4">{{ $meta['yoga_level'] ?? '' }}</td>
-                                <td class="px-6 py-4 text-xs text-gray-500">{{ optional($trial->created_at)->format('Y-m-d H:i') }}</td>
+                                <td class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap">{{ $trial->name ?? optional($trial->user)->name }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap">{{ $trial->email ?? optional($trial->user)->email }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap">{{ $trial->phone ?: 'N/A' }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap">{{ $trial->city ?: 'N/A' }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="inline-flex px-2 py-0.5 rounded-full text-xs {{ $trial->type === 'free' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700' }}">
+                                        {{ ucfirst($trial->type) }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">{{ $meta['profession'] ?? 'N/A' }}</td>
+                                <td class="px-6 py-4">
+                                    @php
+                                        $level = $meta['yoga_level'] ?? 'N/A';
+                                        $shortLevel = explode(' (', $level)[0];
+                                    @endphp
+                                    {{ $shortLevel }}
+                                </td>
+                                <td class="px-6 py-4 max-w-xs truncate" title="{{ $trial->medical_conditions ?: 'None' }}">
+                                    {{ $trial->medical_conditions ?: 'None' }}
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    {{ $meta['reason'] ?? 'N/A' }}
+                                    @if(!empty($meta['reason_other']))
+                                        <span class="text-xs text-gray-500">({{ $meta['reason_other'] }})</span>
+                                    @endif
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">{{ $meta['nutrition_interest'] ?? 'N/A' }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap">{{ $meta['referral_source'] ?? 'N/A' }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    {{ $meta['fitness_association'] ?? 'N/A' }}
+                                    @if(!empty($meta['fitness_association_other']))
+                                        <span class="text-xs text-gray-500">({{ $meta['fitness_association_other'] }})</span>
+                                    @endif
+                                </td>
+                                <td class="px-6 py-4 text-xs text-gray-500 whitespace-nowrap">{{ optional($trial->created_at)->format('Y-m-d H:i') }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-6 py-12 text-center text-sm text-gray-500">No trial requests in this period.</td>
+                                <td colspan="13" class="px-6 py-12 text-center text-sm text-gray-500">No trial requests in this period.</td>
                             </tr>
                         @endforelse
                     </tbody>

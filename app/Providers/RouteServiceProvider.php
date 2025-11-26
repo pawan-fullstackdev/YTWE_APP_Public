@@ -52,13 +52,51 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
+        // Strict payment rate limiting - 5 attempts per 10 minutes
         RateLimiter::for('payments', function (Request $request) {
             $key = optional($request->user())->id ?: $request->ip();
 
-            return Limit::perMinute(10)->by($key)->response(function () {
-                return response()->json([
-                    'message' => 'Too many payment attempts. Please try again in a minute.',
-                ], 429);
+            return [
+                Limit::perMinute(3)->by($key)->response(function () {
+                    return response()->json([
+                        'message' => 'Too many payment attempts. Please wait before trying again.',
+                        'retry_after' => 60
+                    ], 429);
+                }),
+                Limit::perHour(10)->by($key)->response(function () {
+                    return response()->json([
+                        'message' => 'Payment attempt limit exceeded. Please try again later.',
+                        'retry_after' => 3600
+                    ], 429);
+                }),
+            ];
+        });
+
+        // Login rate limiting - 5 attempts per minute, 20 per hour
+        RateLimiter::for('login', function (Request $request) {
+            $email = (string) $request->email;
+            $key = $email . '|' . $request->ip();
+
+            return [
+                Limit::perMinute(5)->by($key)->response(function () {
+                    return back()->withErrors([
+                        'email' => 'Too many login attempts. Please try again in 1 minute.',
+                    ])->withInput();
+                }),
+                Limit::perHour(20)->by($key)->response(function () {
+                    return back()->withErrors([
+                        'email' => 'Account temporarily locked due to too many failed attempts. Please try again later.',
+                    ])->withInput();
+                }),
+            ];
+        });
+
+        // Registration rate limiting - prevent spam accounts
+        RateLimiter::for('register', function (Request $request) {
+            return Limit::perHour(3)->by($request->ip())->response(function () {
+                return back()->withErrors([
+                    'email' => 'Too many registration attempts from this IP. Please try again later.',
+                ])->withInput();
             });
         });
 

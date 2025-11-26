@@ -24,16 +24,18 @@
         .header {
             background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%);
             color: #ffffff;
-            padding: 40px 30px;
+            padding: 30px;
             text-align: center;
+        }
+        .header img {
+            height: 60px;
+            width: auto;
+            margin-bottom: 15px;
         }
         .header h1 {
             margin: 0;
-            font-size: 28px;
-        }
-        .header p {
-            margin: 10px 0 0 0;
-            opacity: 0.9;
+            font-size: 24px;
+            font-weight: bold;
         }
         .content {
             padding: 40px 30px;
@@ -43,33 +45,6 @@
             border-left: 4px solid #f59e0b;
             padding: 20px;
             margin: 20px 0;
-            border-radius: 4px;
-        }
-        .credentials-box {
-            background: #f9fafb;
-            border: 2px solid #e5e7eb;
-            padding: 20px;
-            margin: 20px 0;
-            border-radius: 8px;
-        }
-        .credential-row {
-            display: flex;
-            justify-content: space-between;
-            padding: 10px 0;
-            border-bottom: 1px solid #e5e7eb;
-        }
-        .credential-row:last-child {
-            border-bottom: none;
-        }
-        .label {
-            font-weight: bold;
-            color: #6b7280;
-        }
-        .value {
-            color: #111827;
-            font-family: monospace;
-            background: #ffffff;
-            padding: 5px 10px;
             border-radius: 4px;
         }
         .verify-button {
@@ -94,19 +69,13 @@
             margin: 20px 0;
             border-radius: 4px;
         }
-        .warning-box {
-            background: #fee2e2;
-            border-left: 4px solid #ef4444;
-            padding: 15px;
-            margin: 20px 0;
-            border-radius: 4px;
-        }
         .footer {
             background: #f9fafb;
-            padding: 30px;
+            padding: 20px;
             text-align: center;
             font-size: 12px;
             color: #6b7280;
+            border-top: 1px solid #e5e7eb;
         }
         .features {
             margin: 20px 0;
@@ -133,8 +102,9 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>🙏 Welcome to Yoga Time!</h1>
-            <p>With Prachi - Your Journey to Wellness Begins</p>
+            <img src="{{ asset('storage/YTWP-Logo.webp') }}" alt="Yoga Time With Prachi Logo">
+            <h1>Welcome to Yoga Time With Prachi</h1>
+            <p style="margin: 5px 0 0 0; opacity: 0.9; font-size: 14px;">Your Journey to Wellness Begins</p>
         </div>
         
         <div class="content">
@@ -145,35 +115,21 @@
                 <p style="margin: 10px 0 0 0;">We're thrilled to have you join our yoga community. Your account has been created successfully!</p>
             </div>
 
-            <h3 style="color: #DC2626; margin-top: 30px;">📧 Verify Your Email First</h3>
-            <div class="warning-box">
-                <strong>⚠️ Important:</strong> You must verify your email address before you can update your profile, upload photos, or access all features.
-            </div>
+            <h3 style="color: #DC2626; margin-top: 30px;">✅ Verify Your Email</h3>
+            <p>To get started and access all features, please verify your email address by clicking the button below:</p>
 
             <div style="text-align: center;">
                 <a href="{{ $verificationUrl }}" class="verify-button">
-                    ✓ Verify Email Address
+                    Verify Email Address
                 </a>
             </div>
 
             <p style="text-align: center; color: #6b7280; font-size: 12px;">
-                This verification link expires in 48 hours
+                This link expires in 60 minutes for security reasons
             </p>
 
-            <h3 style="color: #DC2626; margin-top: 40px;">🔐 Your Login Credentials</h3>
-            <div class="credentials-box">
-                <div class="credential-row">
-                    <span class="label">Email:</span>
-                    <span class="value">{{ $user->email }}</span>
-                </div>
-                <div class="credential-row">
-                    <span class="label">Password:</span>
-                    <span class="value">{{ $password }}</span>
-                </div>
-            </div>
-
             <div class="info-box">
-                <strong>🔒 Security Tip:</strong> Please change your password after your first login for better security.
+                <strong>📧 Your Login Email:</strong> {{ $user->email }}
             </div>
 
             <h3 style="color: #DC2626; margin-top: 40px;">✨ What You Can Do</h3>
@@ -196,24 +152,18 @@
                 </div>
                 <div class="feature-item">
                     <span class="feature-icon">✓</span>
-                    <span>Access your meeting schedule anytime</span>
+                    <span>Access meeting recordings anytime</span>
                 </div>
             </div>
 
             <h3 style="color: #DC2626; margin-top: 40px;">🚀 Getting Started</h3>
             <ol style="line-height: 2;">
-                <li><strong>Click the verification button above</strong> to verify your email</li>
-                <li><strong>Login</strong> to your account using the credentials provided</li>
-                <li><strong>Update your profile</strong> and upload a photo (after verification)</li>
+                <li><strong>Click the button above</strong> to verify your email</li>
+                <li><strong>Login</strong> to your account using your email and password</li>
+                <li><strong>Complete your profile</strong> and upload a photo</li>
                 <li><strong>Browse available plans</strong> and choose one that suits you</li>
                 <li><strong>Join your first session</strong> and start your wellness journey!</li>
             </ol>
-
-            <div style="text-align: center; margin: 40px 0;">
-                <a href="{{ config('app.url') }}/login" style="display: inline-block; padding: 12px 30px; background: #f3f4f6; color: #111827; text-decoration: none; border-radius: 6px; font-weight: 500;">
-                    Go to Login Page →
-                </a>
-            </div>
 
             <p style="color: #6b7280; font-size: 14px; margin-top: 30px;">
                 If you have any questions or need assistance, feel free to contact us. We're here to help!
@@ -226,9 +176,20 @@
         </div>
         
         <div class="footer">
-            <p><strong>Yoga Time with Prachi</strong></p>
-            <p>This is an automated email. Please do not reply to this message.</p>
-            <p style="margin-top: 15px;">
+            <p style="margin: 0 0 10px 0; color: #111827; font-weight: bold;">Yoga Time With Prachi</p>
+            <p style="margin: 0 0 15px 0;">Transform your body, mind, and spirit through the ancient practice of yoga</p>
+            
+            <p style="margin: 15px 0;">
+                <a href="{{ config('app.url') }}" style="color: #DC2626; text-decoration: none; margin: 0 10px;">Home</a>
+                <a href="{{ config('app.url') }}/login" style="color: #DC2626; text-decoration: none; margin: 0 10px;">Login</a>
+                <a href="mailto:{{ config('mail.from.address') }}" style="color: #DC2626; text-decoration: none; margin: 0 10px;">Contact Us</a>
+            </p>
+
+            <p style="margin: 20px 0 10px 0; padding-top: 20px; border-top: 1px solid #e5e7eb;">
+                &copy; {{ date('Y') }} Yoga Time With Prachi. All rights reserved.
+            </p>
+            <p style="margin: 10px 0 0 0; font-size: 11px;">
+                This is an automated email. Please do not reply to this message.<br>
                 If you didn't create this account, please ignore this email or contact us immediately.
             </p>
         </div>

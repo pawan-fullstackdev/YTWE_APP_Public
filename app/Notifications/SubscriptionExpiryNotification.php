@@ -2,39 +2,65 @@
 
 namespace App\Notifications;
 
+use App\Models\Subscription;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Messages\BroadcastMessage;
 
 class SubscriptionExpiryNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    protected $daysLeft;
+    protected $subscription;
 
-    public function __construct($daysLeft)
+    public function __construct(Subscription $subscription)
     {
-        $this->daysLeft = $daysLeft;
+        $this->subscription = $subscription;
+        $this->subscription->loadMissing(['plan', 'user']);
     }
 
-    public function via($notifiable)
+    public function via($notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database', 'broadcast'];
     }
 
     public function toMail($notifiable)
     {
+        $plan = $this->subscription->plan;
+        $expiryDate = $this->subscription->valid_until->format('d M Y');
         return (new MailMessage)
-            ->subject('Subscription Expiry Notice - Yoga Time With Prachi')
-            ->view('emails.universal-template', [
-                'subject' => 'Subscription Expiry Notice - Yoga Time With Prachi',
+            ->subject("Your {$plan->name} Plan Has Expired")
+            ->markdown('emails.universal-template', [
                 'user' => $notifiable,
-                'content' => "Your current yoga subscription will expire in <strong>{$this->daysLeft}</strong> days.<br><br>
-                              Renew now to continue your yoga journey without interruption.",
-                'actionUrl' => route('user.subscription'),
                 'actionText' => 'Renew Subscription',
-                'note' => 'If you’ve already renewed, please ignore this message.',
+                'actionUrl' => route('user.subscription'),
+                'content' => "Hi {$notifiable->name},\nYour **{$plan->name}** plan has expired on **{$expiryDate}**.\nYou still have {$this->subscription->remaining_sessions} sessions remaining.\nRenew now to continue your yoga journey without interruption.",
             ]);
+    }
+
+    public function toBroadcast($notifiable)
+    {
+        return new BroadcastMessage([
+            'title' => 'Subscription Expired',
+            'body' => "Your {$this->subscription->plan->name} plan has expired.",
+            'type' => 'subscription_expired',
+            'subscription_id' => $this->subscription->id,
+        ]);
+    }
+
+    public function toDatabase($notifiable): array
+    {
+        $plan = $this->subscription->plan;
+        $expiryDate = $this->subscription->valid_until->format('d M Y');
+        return [
+            'type' => 'subscription_expired',
+            'title' => "Your {$plan->name} plan has expired",
+            'body' => "Expired on {$expiryDate}. {$this->subscription->remaining_sessions} sessions left.",
+            'subscription_id' => $this->subscription->id,
+            'plan_id' => $plan->id,
+            'user_id' => $this->subscription->user->id,
+        ];
     }
 }

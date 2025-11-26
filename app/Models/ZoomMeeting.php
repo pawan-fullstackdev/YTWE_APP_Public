@@ -4,11 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Carbon\Carbon;
 
 class ZoomMeeting extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'class_schedule_id',
@@ -33,16 +34,45 @@ class ZoomMeeting extends Model
         'authentication_required',
         'authentication_domains',
         'waiting_room_enabled',
+        'sync_status',
+        'last_synced_at',
     ];
 
     protected $casts = [
-        'start_time' => 'datetime',
         'settings' => 'array',
         'recurrence_pattern' => 'array',
         'authentication_required' => 'boolean',
         'authentication_domains' => 'array',
         'waiting_room_enabled' => 'boolean',
+        'last_synced_at' => 'datetime',
     ];
+
+    /**
+     * Accessor to convert start_time to Asia/Kolkata timezone when retrieved
+     */
+    public function getStartTimeAttribute($value)
+    {
+        if (!$value) {
+            return null;
+        }
+        
+        // Parse the value and convert to Asia/Kolkata timezone
+        return \Carbon\Carbon::parse($value, 'UTC')->setTimezone('Asia/Kolkata');
+    }
+
+    /**
+     * Mutator to ensure start_time is stored in UTC
+     */
+    public function setStartTimeAttribute($value)
+    {
+        if (!$value) {
+            $this->attributes['start_time'] = null;
+            return;
+        }
+        
+        // Convert to UTC before storing
+        $this->attributes['start_time'] = \Carbon\Carbon::parse($value)->setTimezone('UTC')->format('Y-m-d H:i:s');
+    }
 
     /** 
      * ✅ Zoom Meeting Participant Count Update

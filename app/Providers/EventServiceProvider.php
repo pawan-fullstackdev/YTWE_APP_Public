@@ -16,7 +16,7 @@ class EventServiceProvider extends ServiceProvider
      */
     protected $listen = [
         Registered::class => [
-            SendEmailVerificationNotification::class,
+            // Removed SendEmailVerificationNotification - we send welcome email with password reset instead
         ],
     ];
 

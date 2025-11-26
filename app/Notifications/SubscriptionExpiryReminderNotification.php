@@ -6,6 +6,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Messages\BroadcastMessage;
 
 class SubscriptionExpiryReminderNotification extends Notification implements ShouldQueue
 {
@@ -24,7 +25,7 @@ class SubscriptionExpiryReminderNotification extends Notification implements Sho
 
     public function via($notifiable)
     {
-        return ['mail', 'database'];
+        return ['mail', 'database', 'broadcast'];
     }
 
     public function toMail($notifiable)
@@ -61,5 +62,17 @@ class SubscriptionExpiryReminderNotification extends Notification implements Sho
                 $this->subscription->remaining_sessions ?? 0
             ),
         ];
+    }
+
+    public function toBroadcast($notifiable)
+    {
+        return new BroadcastMessage([
+            'title' => 'Subscription Expiring Soon',
+            'body' => "Your {$this->plan->name} plan expires in {$this->daysLeft} day(s). {$this->subscription->remaining_sessions} sessions remaining.",
+            'type' => 'subscription_expiry_reminder',
+            'subscription_id' => $this->subscription->id,
+            'plan_id' => $this->plan->id,
+            'days_left' => $this->daysLeft,
+        ]);
     }
 }
