@@ -32,7 +32,9 @@ class ZoomService
         $this->authUrl      = 'https://zoom.us/oauth/token';
 
         if (empty($this->clientId) || empty($this->clientSecret) || empty($this->accountId)) {
-            throw new \RuntimeException('Zoom API credentials are not properly configured');
+            Log::error('Zoom API credentials are not properly configured');
+            // Prevent crash in CLI/Scheduler. Methods requiring client will verify again.
+            return;
         }
     }
 
@@ -99,7 +101,7 @@ class ZoomService
         $expiresIn = min(($data['expires_in'] ?? 3600) - 600, 3500);
         Cache::put($cacheKey, $data, now()->addSeconds($expiresIn));
 
-        Log::info('✅ Zoom access token fetched successfully', [
+        Log::info('??? Zoom access token fetched successfully', [
             'expires_in' => $expiresIn,
         ]);
 
@@ -229,7 +231,7 @@ class ZoomService
                 throw new \RuntimeException('Failed to create meeting: ' . json_encode($body));
             }
 
-            Log::info('✅ Zoom meeting created successfully', ['meeting_id' => $body['id']]);
+            Log::info('??? Zoom meeting created successfully', ['meeting_id' => $body['id']]);
 
             if (!empty($data['participants']) && is_array($data['participants'])) {
                 foreach ($data['participants'] as $p) {
@@ -352,7 +354,7 @@ class ZoomService
                 $body['duration'] = (int) ($data['duration'] ?? 60);
             }
 
-            Log::info('✅ Recurring Zoom meeting created successfully', ['meeting_id' => $body['id']]);
+            Log::info('??? Recurring Zoom meeting created successfully', ['meeting_id' => $body['id']]);
             return $body;
         } catch (\Exception $e) {
             Log::error('ZoomService@createRecurringMeeting failed', ['error' => $e->getMessage()]);
@@ -381,8 +383,83 @@ class ZoomService
             throw new \RuntimeException('Failed to add registrant: ' . json_encode($body));
         }
 
-        Log::info("✅ Added registrant to meeting {$meetingId}", ['email' => $registrant['email']]);
+        Log::info("??? Added registrant to meeting {$meetingId}", ['email' => $registrant['email']]);
         return $body;
+    }
+
+    public function approveRegistrant(string $meetingId, string $identifier): bool
+    {
+        $this->initializeClient();
+
+        try {
+            $payload = [];
+            if (str_contains($identifier, '@')) {
+                $payload['registrants'] = [['email' => $identifier]];
+            } else {
+                $payload['registrants'] = [['id' => $identifier]];
+            }
+
+            $response = $this->client->put("meetings/{$meetingId}/registrants/status", [
+                'query' => ['action' => 'approve'],
+                'json' => $payload,
+            ]);
+
+            if ($response->getStatusCode() !== 204) {
+                Log::warning("Failed to approve registrant {$identifier} for meeting {$meetingId}", [
+                    'status' => $response->getStatusCode(),
+                    'body' => $response->getBody()->getContents()
+                ]);
+                return false;
+            }
+
+            Log::info("??? Approved registrant {$identifier} for meeting {$meetingId}");
+            return true;
+        } catch (\Exception $e) {
+            Log::error('ZoomService@approveRegistrant failed', [
+                'meeting_id' => $meetingId,
+                'identifier' => $identifier,
+                'error' => $e->getMessage(),
+            ]);
+            return false;
+        }
+    }
+
+    public function batchAddRegistrants(string $meetingId, array $registrants)
+    {
+        $this->initializeClient();
+        
+        // Chunk size 30 is generally safe for Zoom batch API
+        $chunks = array_chunk($registrants, 30);
+        $results = [];
+
+        foreach ($chunks as $chunk) {
+            try {
+                // Determine payload format
+                // batch_registrants endpoint expects array of objects
+                $response = $this->client->post("meetings/{$meetingId}/batch_registrants", [
+                    'json' => [
+                        'registrants' => $chunk,
+                        'auto_approve' => true, // Helper to attempt auto-approve if possible
+                    ],
+                ]);
+
+                $body = json_decode($response->getBody()->getContents(), true);
+                if (!empty($body['registrants'])) {
+                    $results = array_merge($results, $body['registrants']);
+                }
+                
+                // Slight delay to be nice to rate limits
+                usleep(200000); // 200ms
+                
+            } catch (\Exception $e) {
+                Log::error('ZoomService@batchAddRegistrants chunk failed', [
+                    'meeting_id' => $meetingId,
+                    'error' => $e->getMessage()
+                ]);
+            }
+        }
+
+        return $results;
     }
 
     public function removeRegistrant(string $meetingId, string $identifier): void
@@ -407,7 +484,7 @@ class ZoomService
                 throw new \RuntimeException('Zoom API responded with status ' . $response->getStatusCode());
             }
 
-            Log::info("✅ Removed registrant from meeting {$meetingId}", ['identifier' => $identifier]);
+            Log::info("??? Removed registrant from meeting {$meetingId}", ['identifier' => $identifier]);
         } catch (\Exception $e) {
             Log::error('ZoomService@removeRegistrant failed', [
                 'meeting_id' => $meetingId,
@@ -479,7 +556,7 @@ class ZoomService
         }
 
         if ($lastException) {
-            Log::error('❌ ZoomService@getMeetingParticipants ultimately failed', [
+            Log::error('??? ZoomService@getMeetingParticipants ultimately failed', [
                 'meeting_identifier' => $meetingUuidOrId,
                 'scheduled_meeting_id' => $scheduledMeetingId,
                 'error' => $lastException->getMessage(),
@@ -511,7 +588,7 @@ class ZoomService
                 $body = json_decode($response->getBody()->getContents(), true);
 
                 if (!empty($body['participants'])) {
-                    Log::info('✅ Retrieved participants from Reports API', [
+                    Log::info('??? Retrieved participants from Reports API', [
                         'uuid' => $uuid,
                         'count' => count($body['participants'] ?? []),
                     ]);
@@ -536,7 +613,7 @@ class ZoomService
         }
 
         $body = json_decode($response->getBody()->getContents(), true);
-        Log::info('✅ Retrieved participants from Past Meetings API', [
+        Log::info('??? Retrieved participants from Past Meetings API', [
             'uuid' => $uuid,
             'count' => count($body['participants'] ?? []),
         ]);
@@ -594,7 +671,7 @@ class ZoomService
                 throw new \RuntimeException('Failed to delete recording: ' . json_encode($body));
             }
 
-            Log::info('🗑️ Zoom recording deleted (moved to trash)', [
+            Log::info('??????? Zoom recording deleted (moved to trash)', [
                 'meeting_id' => $meetingId,
                 'recording_id' => $recordingId,
                 'status' => $response->getStatusCode(),
@@ -696,7 +773,7 @@ class ZoomService
                 throw new \RuntimeException('Failed to update meeting: ' . $response->getBody()->getContents());
             }
 
-            Log::info("✅ Zoom meeting {$meetingId} updated successfully");
+            Log::info("??? Zoom meeting {$meetingId} updated successfully");
             return true;
         } catch (\Exception $e) {
             Log::error('ZoomService@updateMeeting failed', ['error' => $e->getMessage()]);
@@ -717,7 +794,7 @@ public function deleteMeeting(string $meetingId)
 
         // Success - meeting deleted
         if ($statusCode === 204) {
-            Log::info("🗑️ Zoom meeting {$meetingId} deleted successfully");
+            Log::info("??????? Zoom meeting {$meetingId} deleted successfully");
             return true;
         }
 
@@ -788,7 +865,7 @@ public function deleteMeeting(string $meetingId)
                 $body = json_decode($response->getBody()->getContents(), true);
 
                 if ($response->getStatusCode() === 200 && !empty($body['recording_files'])) {
-                    Log::info('✅ Retrieved cloud recordings via past_meetings endpoint', [
+                    Log::info('??? Retrieved cloud recordings via past_meetings endpoint', [
                         'uuid' => $resolvedUuid,
                         'file_count' => count($body['recording_files'] ?? []),
                     ]);
@@ -803,7 +880,7 @@ public function deleteMeeting(string $meetingId)
                 $body = json_decode($response->getBody()->getContents(), true);
 
                 if ($response->getStatusCode() === 200 && !empty($body['recording_files'])) {
-                    Log::info('✅ Retrieved cloud recordings via meetings endpoint', [
+                    Log::info('??? Retrieved cloud recordings via meetings endpoint', [
                         'meeting_id' => $scheduledMeetingId,
                         'file_count' => count($body['recording_files'] ?? []),
                     ]);
@@ -1041,3 +1118,4 @@ public function deleteMeeting(string $meetingId)
         ]);
     }
 }
+

@@ -13,93 +13,65 @@ class AttendanceController extends Controller
     /**
      * Display user's attendance history
      */
+    /**
+     * Display user's session usage history (Attendance + Recordings)
+     */
     public function index(Request $request)
     {
         $user = Auth::user();
         
-        $query = MeetingAttendance::where('user_id', $user->id)
-            ->with('meeting');
-        
-        // Filter by status
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        // Fetch Redemptions (Usage History)
+        $query = \App\Models\SubscriptionRedemption::where('user_id', $user->id)
+            ->with(['subscription.plan'])
+            ->orderBy('created_at', 'desc');
+
+        // Filter: Search (Meeting ID or Topic)
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('meta->meeting_id', 'like', "%{$search}%")
+                  ->orWhere('meta->meeting_topic', 'like', "%{$search}%")
+                  ->orWhere('meta->zoom_meeting_id', 'like', "%{$search}%") // legacy check
+                  ->orWhere('source', 'like', "%{$search}%");
+            });
         }
-        
-        // Filter by date range
-        if ($request->filled('month')) {
+
+        // Filter: Type/Method
+        if ($request->filled('type') && $request->type !== 'all') {
+            if ($request->type === 'live') {
+                $query->where('source', 'zoom_attendance');
+            } elseif ($request->type === 'recording') {
+                $query->where('source', 'recording_access');
+            }
+        }
+
+        // Filter: Date Range
+        if ($request->filled('from_date')) {
+            $query->whereDate('created_at', '>=', $request->from_date);
+        }
+        if ($request->filled('to_date')) {
+            $query->whereDate('created_at', '<=', $request->to_date);
+        }
+
+        // Legacy Month Filter (keep for backward compatibility if needed, or remove)
+        if ($request->filled('month') && !$request->filled('from_date') && !$request->filled('to_date')) {
             $date = Carbon::parse($request->month);
-            $query->whereYear('join_time', $date->year)
-                  ->whereMonth('join_time', $date->month);
+            $query->whereYear('created_at', $date->year)
+                  ->whereMonth('created_at', $date->month);
         }
-        
-        $attendances = $query->orderBy('join_time', 'desc')->paginate(15);
-        
-        // Calculate statistics
+
+        $redemptions = $query->paginate(15);
+        $activeSubscription = $user->activeSubscription;
+
+        // Calculate specific stats
         $stats = [
-            'total_attended' => MeetingAttendance::where('user_id', $user->id)
-                ->where('status', 'joined')
-                ->count(),
-            'total_hours' => round(MeetingAttendance::where('user_id', $user->id)
-                ->where('status', 'joined')
-                ->sum('duration') / 60, 1),
-            'this_month' => MeetingAttendance::where('user_id', $user->id)
-                ->where('status', 'joined')
-                ->whereMonth('join_time', now()->month)
-                ->whereYear('join_time', now()->year)
-                ->count(),
-            'attendance_rate' => $this->calculateAttendanceRate($user->id),
+            'total_used' => \App\Models\SubscriptionRedemption::where('user_id', $user->id)->sum('sessions_used'),
+            'attendance_count' => \App\Models\SubscriptionRedemption::where('user_id', $user->id)->where('source', 'zoom_attendance')->count(),
+            'recording_count' => \App\Models\SubscriptionRedemption::where('user_id', $user->id)->where('source', 'recording_access')->count(),
+            'balance' => $activeSubscription ? $activeSubscription->remaining_sessions : 0,
         ];
         
-        // Get monthly data for chart
-        $monthlyData = $this->getMonthlyAttendance($user->id);
-        
-        return view('user.attendance.index', compact('attendances', 'stats', 'monthlyData'));
+        return view('user.attendance.index', compact('redemptions', 'stats', 'activeSubscription'));
     }
-    
-    /**
-     * Calculate attendance rate
-     */
-    private function calculateAttendanceRate($userId)
-    {
-        // ✅ FIXED - Use proper Eloquent query instead of DB::table with whereHas
-        $totalInvited = \App\Models\ZoomMeetingRegistrant::where('user_id', $userId)
-            ->whereHas('meeting', function($q) {
-                $q->where('start_time', '<', now());
-            })
-            ->count();
-        
-        if ($totalInvited == 0) {
-            return 0;
-        }
-        
-        $totalAttended = MeetingAttendance::where('user_id', $userId)
-            ->where('status', 'joined')
-            ->count();
-        
-        return round(($totalAttended / $totalInvited) * 100);
-    }
-    
-    /**
-     * Get monthly attendance data for last 6 months
-     */
-    private function getMonthlyAttendance($userId)
-    {
-        $data = [];
-        
-        for ($i = 5; $i >= 0; $i--) {
-            $date = now()->subMonths($i);
-            $count = MeetingAttendance::where('user_id', $userId)
-                ->where('status', 'joined')
-                ->whereYear('join_time', $date->year)
-                ->whereMonth('join_time', $date->month)
-                ->count();
-            
-            $data[] = [
-                'month' => $date->format('M Y'),
-                'count' => $count
-            ];
-        }
-        
-        return $data;
-    }
+
 }

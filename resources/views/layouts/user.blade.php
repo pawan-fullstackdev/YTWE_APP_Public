@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ config('app.name', 'Yoga Time') }} - User Dashboard</title>
+    <title>{{ config('app.name', 'Yoga Studio') }} - User Dashboard</title>
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
     <link rel="apple-touch-icon" href="{{ asset('favicon.ico') }}">
@@ -107,23 +107,22 @@
         <aside class="sidebar" :class="{ 'show': sidebarOpen }" id="sidebar">
             
             <!-- Logo -->
-            <div class="p-6 border-b border-red-700 flex-shrink-0 min-h-[120px] flex items-center justify-between">
+            <div class="p-4 border-b border-red-700 flex-shrink-0 min-h-[90px] flex items-center justify-between">
                 <a href="{{ route('user.dashboard') }}" class="flex items-center space-x-3 hover:opacity-90 transition w-full">
                     @php
-                        $logoPath = 'storage/YTWP-Logo.webp';
+                        $logoPath = 'storage/YTWE-Logo.png';
                     @endphp
                     @if (file_exists(public_path($logoPath)))
-                        <img src="{{ asset($logoPath) }}" alt="Yoga Time With Prachi Logo"
-                             class="h-24 w-auto object-contain flex-shrink-0">
+                        <img src="{{ asset($logoPath) }}" alt="{{ config('app.name') }} Logo"
+                             class="h-12 w-auto object-contain flex-shrink-0">
                     @else
                         <img src="https://yogatimewithprachi.com/wp-content/uploads/elementor/thumbs/YTWP-Logo-min-rb0jbqh3h209pmkh8jsuiijia0qxf6nhutedg08ti4.png"
-                             alt="Yoga Time With Prachi Logo"
-                             class="h-24 w-auto object-contain flex-shrink-0">
+                             alt="{{ config('app.name') }} Logo"
+                             class="h-12 w-auto object-contain flex-shrink-0">
                     @endif
 
                     <div class="flex flex-col items-start leading-tight text-white">
-                        <h2 class="text-lg font-bold">Yoga Time</h2>
-                        <p class="text-xs text-red-200">With Prachi</p>
+                        <h2 class="text-lg font-bold">{{ config('app.name') }}</h2>
                     </div>
                 </a>
                 <!-- Mobile Close Button -->
@@ -238,10 +237,11 @@
                                         class="px-3 py-1.5 text-xs font-semibold rounded-full bg-red-50 text-red-700 border border-red-200 hover:bg-red-100">
                                     Request Trial
                                 </button>
-                                <a href="{{ route('user.trial-recording') }}"
-                                   class="px-3 py-1.5 text-xs font-semibold rounded-full bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100">
+                                <button type="button"
+                                        onclick="window.dispatchEvent(new CustomEvent('open-trial-modal'))"
+                                        class="px-3 py-1.5 text-xs font-semibold rounded-full bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100">
                                     View Recorded Session
-                                </a>
+                                </button>
                                 <a href="{{ route('user.plans.index') }}"
                                    class="px-3 py-1.5 text-xs font-semibold rounded-full bg-green-50 text-green-700 border border-green-200 hover:bg-green-100">
                                     Buy Plan
@@ -530,7 +530,6 @@
                                 <div class="flex-1">
                                     <div class="flex items-center justify-between mb-1">
                                         <span class="font-bold text-gray-900 peer-checked:text-rose-700">Free Trial Class</span>
-                                        <span class="px-2 py-1 bg-green-100 text-green-700 text-[10px] font-bold uppercase rounded-full">Popular</span>
                                     </div>
                                     <p class="text-xs text-gray-500 leading-relaxed">Experience one live session completely free. No credit card required.</p>
                                 </div>
@@ -544,7 +543,8 @@
                                 <div class="flex-1">
                                     <div class="flex items-center justify-between mb-1">
                                         <span class="font-bold text-gray-900 peer-checked:text-rose-700">3-Session Mini Pack</span>
-                                        <span class="font-bold text-gray-900">₹99</span>
+                                        <span class="px-2 py-1 bg-green-100 text-green-700 text-[10px] font-bold uppercase rounded-full">Popular</span>
+                                        <span class="font-bold text-gray-900">₹149</span>
                                     </div>
                                     <p class="text-xs text-gray-500 leading-relaxed">Get a full week of practice (3 sessions) to really feel the benefits.</p>
                                 </div>

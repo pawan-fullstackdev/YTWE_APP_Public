@@ -21,7 +21,7 @@ return [
     'sample_class_url' => 'https://www.youtube.com/embed/dQw4w9WgXcQ', // Sample Class Video
 
     'schedule' => [
-        'Monday – Friday' => [
+        'Mon, Wed, Fri' => [
             [
                 'name' => 'Morning Flow',
                 'time' => '6:00 AM',
@@ -35,7 +35,21 @@ return [
                 'color' => 'text-indigo-600',
             ],
         ],
-        'Saturday & Sunday' => [
+        'Tue & Thu' => [
+            [
+                'name' => 'Morning Flow',
+                'time' => '6:00 AM',
+                'icon' => 'fas fa-mug-hot',
+                'color' => 'text-orange-600',
+            ],
+            [
+                'name' => 'Morning Power',
+                'time' => '9:00 AM',
+                'icon' => 'fas fa-bolt',
+                'color' => 'text-yellow-600',
+            ],
+        ],
+        'Sat & Sun' => [
             [
                 'name' => 'Weekend Energise',
                 'time' => '7:00 AM',

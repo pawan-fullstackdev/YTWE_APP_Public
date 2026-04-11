@@ -5,9 +5,9 @@
     <!-- Left Side - Reset Password Form -->
     <div class="w-full md:w-1/2 p-8">
         <div class="text-center mb-8">
-            <img src="https://yogatimewithprachi.com/wp-content/uploads/elementor/thumbs/YTWP-Logo-min-rb0jbqh3h209pmkh8jsuiijia0qxf6nhutedg08ti4.png" 
-                 alt="Yoga Time Logo" 
-                 class="mx-auto h-20 w-auto">
+            <img src="{{ asset('storage/YTWE-Color-Logo.png') }}" 
+                 alt="{{ config('app.name') }} Logo" 
+                 class="mx-auto h-24 w-auto">
             <h2 class="mt-4 text-3xl font-bold text-gray-900">Reset Password</h2>
             <p class="mt-1 text-sm text-gray-600">Create your new password</p>
         </div>
@@ -143,7 +143,7 @@
     </div>
     
     <!-- Right Side - Image -->
-    <div class="hidden md:block md:w-1/2 bg-cover bg-center" style="background-image: url('https://yogatimewithprachi.com/wp-content/uploads/2025/09/m2o94kfsycun9xlphgwq.webp')">
+    <div class="hidden md:block md:w-1/2 bg-cover bg-center" style="background-image: url('{{ asset('storage/auth-side-image.png') }}')">
         <div class="h-full w-full bg-black bg-opacity-30 flex items-center justify-center p-8">
             <div class="text-white text-center">
                 <h2 class="text-3xl font-bold mb-4">Welcome Back to Your Practice</h2>

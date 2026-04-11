@@ -196,7 +196,7 @@
         </div>
         
         <div class="footer">
-            <p>This is an automated email from Yoga Time with Prachi.</p>
+            <p>This is an automated email from {{ config('app.name') }}.</p>
             <p>Please do not reply to this email.</p>
         </div>
     </div>

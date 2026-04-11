@@ -23,7 +23,7 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <div class="bg-gradient-to-br from-red-500 to-red-600 text-white rounded-xl p-5 shadow">
                 <p class="text-xs uppercase tracking-wide text-red-100 font-semibold">Captured Amount (INR)</p>
-                <p class="mt-2 text-3xl font-bold">₹{{ number_format(($successAmount ?? 0) / 100, 2) }}</p>
+                <p class="mt-2 text-3xl font-bold">@if(config('app.demo_mode')) **** @else ₹{{ number_format(($successAmount ?? 0) / 100, 2) }} @endif</p>
                 <p class="mt-1 text-xs text-red-100">Across {{ $successCount }} successful payments</p>
             </div>
             <div class="bg-white border border-green-100 rounded-xl p-5 shadow-sm">
@@ -135,7 +135,7 @@
                                 {{ $payment->payment_method ? strtoupper($payment->payment_method) : '—' }}
                             </td>
                             <td class="px-4 py-4 text-sm text-gray-700">
-                                ₹{{ number_format(((int) ($payment->amount ?? 0)) / 100, 2) }}
+                                @if(config('app.demo_mode')) **** @else ₹{{ number_format(((int) ($payment->amount ?? 0)) / 100, 2) }} @endif
                             </td>
                             <td class="px-4 py-4 text-sm">
                                 @php

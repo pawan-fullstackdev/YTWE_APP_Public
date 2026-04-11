@@ -20,23 +20,70 @@ class SubscriptionLifecycleService
         $now = Carbon::now();
 
         return DB::transaction(function () use ($user, $plan, $mode, $now, $context) {
+            // GUARD: Check for duplicate subscription with same plan
+            $existingWithSamePlan = $user->subscriptions()
+                ->whereIn('status', [Subscription::STATUS_ACTIVE, Subscription::STATUS_UPCOMING])
+                ->where('plan_id', $plan->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existingWithSamePlan) {
+                // If already has this plan active/upcoming, just return existing
+                \Log::warning('Duplicate subscription attempt prevented', [
+                    'user_id' => $user->id,
+                    'plan_id' => $plan->id,
+                    'existing_subscription_id' => $existingWithSamePlan->id,
+                    'existing_status' => $existingWithSamePlan->status,
+                ]);
+                return $existingWithSamePlan;
+            }
+
+            // Get current active subscription (any plan)
             $active = $user->subscriptions()
                 ->active()
+                ->lockForUpdate()
                 ->orderByDesc('activated_at')
                 ->orderByDesc('created_at')
                 ->first();
 
-            if ($mode === 'upgrade' && $active) {
-                $this->closeAsUpgraded($active);
+            // GUARD: Prevent multiple active subscriptions when not upgrading
+            if ($active && $mode !== 'upgrade') {
+                // Check if there are too many queued subscriptions already
+                $queuedCount = $user->subscriptions()
+                    ->where('status', Subscription::STATUS_UPCOMING)
+                    ->count();
+
+                if ($queuedCount >= 3) {
+                    throw new \Exception('You already have 3 subscriptions queued. Please wait for some to complete.');
+                }
             }
+
+            if ($mode === 'upgrade' && $active) {
+                // Rollover Logic: Calculate remaining sessions and validity days
+                $rolloverSessions = $active->remaining_sessions > 0 ? $active->remaining_sessions : 0;
+                
+                $rolloverDays = 0;
+                if ($active->valid_until && $active->valid_until->isFuture()) {
+                    $rolloverDays = $now->diffInDays($active->valid_until, false); // false = allows 0 or negative (handled by isFuture)
+                    $rolloverDays = (int) ceil($rolloverDays); // Round up partial days
+                }
+
+                $this->closeAsUpgraded($active);
+            } else {
+                $rolloverSessions = 0;
+                $rolloverDays = 0;
+            }
+
+            $validityDays = $plan->validity_days + $rolloverDays;
+            $totalSessions = $plan->sessions + $rolloverSessions;
 
             $subscriptionData = [
                 'user_id' => $user->id,
                 'plan_id' => $plan->id,
-                'remaining_sessions' => $plan->sessions,
+                'remaining_sessions' => $totalSessions,
                 'sessions_used' => 0,
                 'status' => Subscription::STATUS_ACTIVE,
-                'valid_until' => $now->copy()->addDays($plan->validity_days),
+                'valid_until' => $now->copy()->addDays($validityDays),
                 'activates_at' => $now,
                 'activated_at' => $now,
             ];

@@ -6,6 +6,8 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
+use App\Mail\BackupNotificationMail;
 use Carbon\Carbon;
 
 class DatabaseBackup extends Command
@@ -51,13 +53,25 @@ class DatabaseBackup extends Command
                 $path
             );
 
+            // Verify shell execution is available
+            if (!function_exists('exec')) {
+                $this->error('??? Critical: The PHP "exec" function is disabled on this server.');
+                $this->info('To fix this, either:');
+                $this->info('1. Enable "exec" in your hosting panel (PHP Settings).');
+                $this->info('2. Set up a manual Cron Job in Hostinger:');
+                $this->info('   Command: /usr/bin/mysqldump -u ' . $username . ' -p\'' . $password . '\' ' . $database . ' > ' . $path);
+                
+                Log::error('Database Backup failed: exec() function is disabled.');
+                return Command::FAILURE;
+            }
+
             // Execute backup
             exec($command, $output, $returnCode);
 
             if ($returnCode === 0 && file_exists($path)) {
                 $size = filesize($path);
-                $this->info("✅ Backup created successfully: {$filename}");
-                $this->info("📦 Size: " . $this->formatBytes($size));
+                $this->info("??? Backup created successfully: {$filename}");
+                $this->info("???? Size: " . $this->formatBytes($size));
 
                 // Clean old backups (keep last 30 days)
                 $this->cleanOldBackups();
@@ -69,11 +83,11 @@ class DatabaseBackup extends Command
 
                 return Command::SUCCESS;
             } else {
-                $this->error('❌ Backup failed!');
+                $this->error('??? Backup failed!');
                 return Command::FAILURE;
             }
         } catch (\Exception $e) {
-            $this->error('❌ Backup error: ' . $e->getMessage());
+            $this->error('??? Backup error: ' . $e->getMessage());
             return Command::FAILURE;
         }
     }
@@ -93,26 +107,27 @@ class DatabaseBackup extends Command
         }
 
         if ($deleted > 0) {
-            $this->info("🧹 Cleaned {$deleted} old backup(s)");
+            $this->info("???? Cleaned {$deleted} old backup(s)");
         }
     }
 
     private function sendNotification($filename, $size)
     {
         try {
-            Mail::raw(
-                "Database backup completed successfully!\n\n" .
-                "Filename: {$filename}\n" .
-                "Size: " . $this->formatBytes($size) . "\n" .
-                "Time: " . Carbon::now()->toDateTimeString(),
-                function ($message) {
-                    $message->to(env('BACKUP_NOTIFICATION_EMAIL', 'admin@enginerds.in'))
-                            ->subject('Database Backup Successful - ' . env('APP_NAME'));
-                }
+            // Generate secure download link
+            $token = hash_hmac('sha256', $filename, config('app.key'));
+            $downloadUrl = route('system.backups.download', ['filename' => $filename, 'token' => $token]);
+            $recipient = env('BACKUP_NOTIFICATION_EMAIL', 'csenerds@gmail.com');
+            $date = Carbon::now()->toDateTimeString();
+            $formattedSize = $this->formatBytes($size);
+
+            Mail::to($recipient)->send(
+                new BackupNotificationMail('Database', $filename, $formattedSize, $date, $downloadUrl)
             );
-            $this->info('📧 Notification sent');
+
+            $this->info('???? Notification sent');
         } catch (\Exception $e) {
-            $this->warn('⚠️  Could not send notification: ' . $e->getMessage());
+            $this->warn('??????  Could not send notification: ' . $e->getMessage());
         }
     }
 
@@ -129,3 +144,4 @@ class DatabaseBackup extends Command
         }
     }
 }
+

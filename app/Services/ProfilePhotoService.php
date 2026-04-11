@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 class ProfilePhotoService
 {
     /**
-     * Update the user's profile photo.
+     * Update the user's profile photo with optimization.
      *
      * @param  \App\Models\User  $user
      * @param  \Illuminate\Http\UploadedFile  $photo
@@ -28,13 +28,18 @@ class ProfilePhotoService
             // Delete old photo if exists
             $this->deleteOldPhoto($user->profile_photo_path);
 
-            // Generate a unique filename
-            $filename = 'profile-' . $user->id . '-' . time() . '.' . $photo->getClientOriginalExtension();
+            // Optimize the image
+            $optimizedImage = $this->optimizeImage($photo);
             
-            // Store the new photo with the generated filename
-            $path = $photo->storeAs($directory, $filename, 'public');
+            // Generate a unique filename (use webp if supported, otherwise jpg)
+            $extension = $optimizedImage['extension'];
+            $filename = 'profile-' . $user->id . '-' . time() . '.' . $extension;
             
-            if (!$path) {
+            // Store the optimized photo
+            $path = $directory . '/' . $filename;
+            Storage::disk('public')->put($path, $optimizedImage['data']);
+            
+            if (!Storage::disk('public')->exists($path)) {
                 throw new \Exception('Failed to store the uploaded file.');
             }
 
@@ -50,6 +55,13 @@ class ProfilePhotoService
                 $url = url($url);
             }
 
+            Log::info('Profile photo optimized and saved', [
+                'user_id' => $user->id,
+                'original_size' => $photo->getSize(),
+                'optimized_size' => strlen($optimizedImage['data']),
+                'compression_ratio' => round((1 - strlen($optimizedImage['data']) / $photo->getSize()) * 100, 1) . '%'
+            ]);
+
             return [
                 'path' => $path,
                 'url' => $url . '?v=' . time() // Add cache-busting parameter
@@ -62,6 +74,101 @@ class ProfilePhotoService
             ]);
             throw $e;
         }
+    }
+
+    /**
+     * Optimize image: resize to max 400x400 and compress.
+     *
+     * @param UploadedFile $photo
+     * @return array ['data' => binary, 'extension' => string]
+     */
+    protected function optimizeImage(UploadedFile $photo): array
+    {
+        $sourcePath = $photo->getPathname();
+        $mimeType = $photo->getMimeType();
+        
+        // Create image resource based on type
+        switch ($mimeType) {
+            case 'image/jpeg':
+                $sourceImage = imagecreatefromjpeg($sourcePath);
+                break;
+            case 'image/png':
+                $sourceImage = imagecreatefrompng($sourcePath);
+                break;
+            case 'image/gif':
+                $sourceImage = imagecreatefromgif($sourcePath);
+                break;
+            default:
+                throw new \Exception('Unsupported image type: ' . $mimeType);
+        }
+
+        if (!$sourceImage) {
+            throw new \Exception('Failed to create image resource');
+        }
+
+        // Get original dimensions
+        $origWidth = imagesx($sourceImage);
+        $origHeight = imagesy($sourceImage);
+
+        // Calculate new dimensions (max 400x400)
+        $maxSize = 400;
+        if ($origWidth > $maxSize || $origHeight > $maxSize) {
+            if ($origWidth >= $origHeight) {
+                $newWidth = $maxSize;
+                $newHeight = (int) ($origHeight * ($maxSize / $origWidth));
+            } else {
+                $newHeight = $maxSize;
+                $newWidth = (int) ($origWidth * ($maxSize / $origHeight));
+            }
+        } else {
+            $newWidth = $origWidth;
+            $newHeight = $origHeight;
+        }
+
+        // Create new image
+        $newImage = imagecreatetruecolor($newWidth, $newHeight);
+        
+        // Preserve transparency for PNG
+        if ($mimeType === 'image/png') {
+            imagealphablending($newImage, false);
+            imagesavealpha($newImage, true);
+            $transparent = imagecolorallocatealpha($newImage, 255, 255, 255, 127);
+            imagefilledrectangle($newImage, 0, 0, $newWidth, $newHeight, $transparent);
+        }
+
+        // Resize
+        imagecopyresampled(
+            $newImage, $sourceImage,
+            0, 0, 0, 0,
+            $newWidth, $newHeight,
+            $origWidth, $origHeight
+        );
+
+        // Free original image memory
+        imagedestroy($sourceImage);
+
+        // Output to string
+        ob_start();
+        
+        // Try WebP first (best compression), fallback to JPEG
+        if (function_exists('imagewebp') && $mimeType !== 'image/png') {
+            imagewebp($newImage, null, 85); // 85% quality
+            $extension = 'webp';
+        } elseif ($mimeType === 'image/png') {
+            imagepng($newImage, null, 8); // Compression level 8
+            $extension = 'png';
+        } else {
+            imagejpeg($newImage, null, 85); // 85% quality
+            $extension = 'jpg';
+        }
+        
+        $imageData = ob_get_clean();
+        imagedestroy($newImage);
+
+        return [
+            'data' => $imageData,
+            'extension' => $extension
+        ];
     }
 
     /**

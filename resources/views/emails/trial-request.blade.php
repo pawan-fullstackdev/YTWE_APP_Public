@@ -99,7 +99,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <img src="{{ asset('storage/YTWP-Logo.webp') }}" alt="Yoga Time With Prachi Logo">
+            <img src="{{ asset('storage/YTWE-Logo.png') }}" alt="YTWE Logo">
             <h1>New Trial Request Received</h1>
             <p style="margin: 5px 0 0 0; opacity: 0.9; font-size: 14px;">A new student is interested in joining!</p>
         </div>
@@ -186,7 +186,7 @@
         </div>
         
         <div class="footer">
-            <p style="margin: 0 0 10px 0; color: #111827; font-weight: bold;">Yoga Time With Prachi Admin System</p>
+            <p style="margin: 0 0 10px 0; color: #111827; font-weight: bold;">{{ config('app.name') }} Admin System</p>
             <p style="margin: 0;">&copy; {{ date('Y') }} All rights reserved.</p>
         </div>
     </div>

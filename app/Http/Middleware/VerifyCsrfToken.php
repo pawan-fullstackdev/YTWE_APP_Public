@@ -13,5 +13,7 @@ class VerifyCsrfToken extends Middleware
      */
     protected $except = [
         'webhooks/razorpay',
+        'two-factor',
+        'two-factor/*',
     ];
 }

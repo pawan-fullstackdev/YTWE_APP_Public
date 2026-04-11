@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Welcome to Yoga Time</title>
+    <title>Welcome to {{ config('app.name') }}</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -102,8 +102,8 @@
 <body>
     <div class="container">
         <div class="header">
-            <img src="{{ asset('storage/YTWP-Logo.webp') }}" alt="Yoga Time With Prachi Logo">
-            <h1>Welcome to Yoga Time With Prachi</h1>
+            <img src="{{ asset('storage/YTWE-Logo.png') }}" alt="YTWE Logo">
+            <h1>Welcome to {{ config('app.name') }}</h1>
             <p style="margin: 5px 0 0 0; opacity: 0.9; font-size: 14px;">Your Journey to Wellness Begins</p>
         </div>
         
@@ -171,12 +171,12 @@
 
             <p style="margin-top: 30px;">
                 Namaste 🙏<br>
-                <strong>Team Yoga Time with Prachi</strong>
+                <strong>Team {{ config('app.name') }}</strong>
             </p>
         </div>
         
         <div class="footer">
-            <p style="margin: 0 0 10px 0; color: #111827; font-weight: bold;">Yoga Time With Prachi</p>
+            <p style="margin: 0 0 10px 0; color: #111827; font-weight: bold;">{{ config('app.name') }}</p>
             <p style="margin: 0 0 15px 0;">Transform your body, mind, and spirit through the ancient practice of yoga</p>
             
             <p style="margin: 15px 0;">
@@ -186,7 +186,7 @@
             </p>
 
             <p style="margin: 20px 0 10px 0; padding-top: 20px; border-top: 1px solid #e5e7eb;">
-                &copy; {{ date('Y') }} Yoga Time With Prachi. All rights reserved.
+                &copy; {{ date('Y') }} {{ config('app.name') }}. All rights reserved.
             </p>
             <p style="margin: 10px 0 0 0; font-size: 11px;">
                 This is an automated email. Please do not reply to this message.<br>

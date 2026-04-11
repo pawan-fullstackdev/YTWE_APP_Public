@@ -48,11 +48,11 @@
                     <input type="hidden" name="plan_id" value="{{ $subscription->plan_id }}">
                 </div>
 
-                <!-- Remaining Sessions -->
+                <!-- Remaining Sessions (Locked) -->
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Remaining Sessions</label>
-                    <input type="number" id="remaining_sessions" name="remaining_sessions" value="{{ $subscription->remaining_sessions }}"
-                        class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-red-500 focus:border-red-500 transition">
+                    <input type="number" name="remaining_sessions" value="{{ $subscription->remaining_sessions }}" readonly
+                        class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-0">
                 </div>
 
                 <!-- Valid Until -->

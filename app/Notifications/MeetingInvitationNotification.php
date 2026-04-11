@@ -62,7 +62,7 @@ class MeetingInvitationNotification extends Notification implements ShouldQueue
             ->line('Keep your mat, water bottle, and a smile handy!')
             ->line(' ')
             ->line("See you on the mat!")
-            ->salutation("— Yoga Time With Prachi Team");
+            ->salutation("Namaste, " . config('app.name') . " Team");
     }
 
     public function toBroadcast($notifiable)
@@ -96,3 +96,4 @@ class MeetingInvitationNotification extends Notification implements ShouldQueue
         ];
     }
 }
+

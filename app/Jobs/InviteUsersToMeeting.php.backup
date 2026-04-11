@@ -1,0 +1,250 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\ZoomMeeting;
+use App\Models\ZoomMeetingRegistrant;
+use App\Models\User;
+use App\Services\ZoomService;
+use App\Services\SecureJoinTokenService;
+use App\Notifications\MeetingInvitationNotification;
+use Illuminate\Bus\Queueable;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
+
+class InviteUsersToMeeting
+{
+    use Dispatchable, SerializesModels;
+
+    public $meeting;
+    public $userIds;
+    public $manualEmails;
+    
+    // Retry settings
+    public $tries = 3;
+    public $timeout = 300; // 5 minutes max per job
+
+    /**
+     * Create a new job instance.
+     */
+    public function __construct(ZoomMeeting $meeting, array $userIds = [], string $manualEmails = '')
+    {
+        $this->meeting = $meeting;
+        $this->userIds = $userIds;
+        $this->manualEmails = $manualEmails;
+    }
+
+    /**
+     * Execute the job.
+     */
+    public function handle(ZoomService $zoomService, SecureJoinTokenService $secureJoinTokenService): void
+    {
+        Log::info('[InviteUsersJob] Starting for meeting: ' . $this->meeting->id);
+        
+        $invitedCount = 0;
+        
+        // Get valid subscribers
+        $validSubscribers = ZoomMeeting::getValidSubscribers();
+
+        if (!empty($this->userIds)) {
+            $validSubscribers = $validSubscribers->whereIn('id', $this->userIds);
+        }
+
+        Log::info('[InviteUsersJob] Found ' . $validSubscribers->count() . ' valid subscribers to invite');
+
+        foreach ($validSubscribers as $user) {
+            try {
+                Log::info('[InviteUsersJob] Inviting user: ' . $user->email);
+
+                $nameParts = explode(' ', $user->name ?? 'User', 2);
+                $firstName = $nameParts[0];
+                $lastName = $nameParts[1] ?? $nameParts[0];
+
+                $registrantId = null;
+                $joinUrl = $this->meeting->join_url;
+
+                try {
+                    $registrantResponse = $zoomService->addRegistrant($this->meeting->meeting_id, [
+                        'email' => $user->email,
+                        'first_name' => $firstName,
+                        'last_name' => $lastName,
+                        'auto_approve' => true,
+                    ]);
+
+                    $registrantId = $registrantResponse['registrant_id'] ?? null;
+                    $joinUrl = $registrantResponse['join_url'] ?? $joinUrl;
+                } catch (\Exception $e) {
+                    Log::warning('[InviteUsersJob] Zoom addRegistrant failed for ' . $user->email, [
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+
+                // Create registrant record
+                $registrant = ZoomMeetingRegistrant::create([
+                    'zoom_meeting_id' => $this->meeting->id,
+                    'user_id' => $user->id,
+                    'meeting_id' => $this->meeting->meeting_id,
+                    'email' => $user->email,
+                    'first_name' => $user->name,
+                    'registrant_id' => $registrantId,
+                    'join_url' => $joinUrl,
+                    'personalized_join_url' => $registrantId ? $joinUrl : null,
+                    'status' => 'registered',
+                    'is_auto' => true,
+                    'is_manual' => false,
+                ]);
+
+                // Generate secure join URL
+                $secureJoinUrl = $secureJoinTokenService->generateSecureJoinUrl($user, $registrant);
+
+                // Send notification
+                $user->notifyNow(new MeetingInvitationNotification($this->meeting, $secureJoinUrl));
+                $registrant->markInvitationSent();
+
+                $invitedCount++;
+                
+                // Throttle to avoid Hostinger SMTP rate limits (1 email per 2 seconds)
+                if ($invitedCount < $validSubscribers->count()) {
+                    sleep(2);
+                }
+                
+            } catch (\Exception $e) {
+                Log::error('[InviteUsersJob] Failed to invite user: ' . $user->email, [
+                    'error' => $e->getMessage(),
+                ]);
+                // Continue with other users
+            }
+        }
+
+        // Process manual/guest emails (if provided)
+        if (!empty($this->manualEmails)) {
+            Log::info('[InviteUsersJob] Processing manual/guest emails');
+            $invitedCount += $this->processManualEmails($zoomService);
+        }
+
+        // Update meeting participant count
+        $this->meeting->participants_count = $invitedCount;
+        $this->meeting->save();
+
+        Log::info('[InviteUsersJob] Completed. Invited ' . $invitedCount . ' users');
+    }
+
+    /**
+     * Process manual/guest email invitations
+     */
+    protected function processManualEmails(ZoomService $zoomService): int
+    {
+        $invitedCount = 0;
+        
+        // Parse emails (comma-separated)
+        $emails = array_filter(array_map('trim', explode(',', $this->manualEmails)));
+        
+        if (empty($emails)) {
+            return 0;
+        }
+        
+        Log::info('[InviteUsersJob] Found ' . count($emails) . ' manual emails to invite');
+        
+        foreach ($emails as $email) {
+            // Validate email format
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                Log::warning('[InviteUsersJob] Invalid email format: ' . $email);
+                continue;
+            }
+            
+            try {
+                // Check if already registered for this meeting
+                $existingRegistrant = ZoomMeetingRegistrant::where('zoom_meeting_id', $this->meeting->id)
+                    ->where('email', $email)
+                    ->first();
+                
+                if ($existingRegistrant) {
+                    Log::info('[InviteUsersJob] Email already registered: ' . $email);
+                    continue;
+                }
+                
+                Log::info('[InviteUsersJob] Inviting guest: ' . $email);
+                
+                // Register with Zoom
+                $registrantId = null;
+                $joinUrl = $this->meeting->join_url;
+                
+                try {
+                    $registrantResponse = $zoomService->addRegistrant($this->meeting->meeting_id, [
+                        'email' => $email,
+                        'first_name' => explode('@', $email)[0], // Use email username as first name
+                        'last_name' => 'Guest',
+                        'auto_approve' => true,
+                    ]);
+                    
+                    $registrantId = $registrantResponse['registrant_id'] ?? null;
+                    $joinUrl = $registrantResponse['join_url'] ?? $joinUrl;
+                } catch (\Exception $e) {
+                    Log::warning('[InviteUsersJob] Zoom addRegistrant failed for guest: ' . $email, [
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+                
+                // Create registrant record (marked as manual, no user_id)
+                $registrant = ZoomMeetingRegistrant::create([
+                    'zoom_meeting_id' => $this->meeting->id,
+                    'user_id' => null, // Guests don't have user accounts
+                    'meeting_id' => $this->meeting->meeting_id,
+                    'email' => $email,
+                    'first_name' => explode('@', $email)[0],
+                    'registrant_id' => $registrantId,
+                    'join_url' => $joinUrl,
+                    'personalized_join_url' => $registrantId ? $joinUrl : null,
+                    'status' => 'registered',
+                    'is_auto' => false,
+                    'is_manual' => true, // Mark as guest/manual
+                ]);
+                
+                // Send invitation email to guest
+                try {
+                    // Create a temporary user-like object for the notification
+                    $guestUser = new \stdClass();
+                    $guestUser->name = explode('@', $email)[0];
+                    $guestUser->email = $email;
+                    
+                    // Send notification using the join URL directly (no secure token needed for guests)
+                    \Illuminate\Support\Facades\Notification::route('mail', $email)
+                        ->notify(new MeetingInvitationNotification($this->meeting, $joinUrl));
+                    
+                    $registrant->markInvitationSent();
+                    Log::info('[InviteUsersJob] Email sent to guest: ' . $email);
+                    
+                } catch (\Exception $e) {
+                    Log::error('[InviteUsersJob] Failed to send email to guest: ' . $email, [
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+                
+                $invitedCount++;
+                
+                // Throttling removed - Gmail handles rate limiting better
+                
+            } catch (\Exception $e) {
+                Log::error('[InviteUsersJob] Failed to invite guest: ' . $email, [
+                    'error' => $e->getMessage(),
+                ]);
+                // Continue with other emails
+            }
+        }
+        
+        Log::info('[InviteUsersJob] Invited ' . $invitedCount . ' guest emails');
+        return $invitedCount;
+    }
+
+    /**
+     * Handle a job failure.
+     */
+    public function failed(\Throwable $exception): void
+    {
+        Log::error('[InviteUsersJob] Job failed for meeting: ' . $this->meeting->id, [
+            'error' => $exception->getMessage(),
+        ]);
+    }
+}

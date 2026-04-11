@@ -14,4 +14,4 @@
 
 <p>You can follow up with the user or offer a renewal from the admin Subscriptions section.</p>
 
-<p>— Yoga Time System</p>
+<p>— {{ config('app.name') }} System</p>

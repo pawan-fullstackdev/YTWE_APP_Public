@@ -159,6 +159,10 @@ class ZoomMeetingController extends Controller
      */
     public function syncRecordings(ZoomMeeting $zoomMeeting)
     {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Syncing recordings is disabled in demo mode.');
+        }
+
         try {
             $this->zoomService->syncCloudRecordingsForMeeting($zoomMeeting);
 
@@ -178,6 +182,9 @@ class ZoomMeetingController extends Controller
      */
     public function deleteCloudRecording(ZoomMeeting $zoomMeeting, \App\Models\Recording $recording)
     {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Deleting recordings is disabled in demo mode.');
+        }
         try {
             $this->zoomService->deleteCloudRecording($zoomMeeting, $recording);
 
@@ -198,6 +205,9 @@ class ZoomMeetingController extends Controller
      */
     public function create()
     {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Meeting creation is disabled in demo mode.');
+        }
         // Get all valid subscribers
         $validSubscribers = ZoomMeeting::getValidSubscribers();
         
@@ -222,6 +232,10 @@ class ZoomMeetingController extends Controller
      */
     public function store(Request $request)
     {
+        if (config('app.demo_mode')) {
+            return back()->withInput()->with('error', 'Meeting creation is disabled in demo mode.');
+        }
+
         Log::info('=== CREATE MEETING STARTED ===');
         Log::info('Request Data:', $request->all());
         
@@ -229,7 +243,9 @@ class ZoomMeetingController extends Controller
 
         $startTime = $this->parseMeetingStart($validated['start_time']);
         $duration = (int) $validated['duration'];
-        $requiresRegistration = $request->boolean('require_registration');
+        // $requiresRegistration = $request->boolean('require_registration');
+        // ENFORCE REGISTRATION for all new meetings to ensure unique join links
+        $requiresRegistration = true;
         $normalizedWeeklyDays = $this->normalizeWeeklyDays($validated['weekly_days'] ?? []);
         $weeklyDaysCsv = !empty($normalizedWeeklyDays) ? implode(',', $normalizedWeeklyDays) : null;
 
@@ -386,65 +402,64 @@ class ZoomMeetingController extends Controller
 
         Log::info('Found ' . $validSubscribers->count() . ' valid subscribers to invite');
 
+        // Prepare batch array
+        $batchRegistrants = [];
+        $userMap = []; // map email -> user object
+
         foreach ($validSubscribers as $user) {
-            Log::info('Inviting user: ' . $user->email);
-
             $nameParts = explode(' ', $user->name ?? 'User', 2);
-            $firstName = $nameParts[0];
-            $lastName = $nameParts[1] ?? $nameParts[0];
+            $batchRegistrants[] = [
+                'email' => $user->email,
+                'first_name' => $nameParts[0],
+                'last_name' => $nameParts[1] ?? $nameParts[0],
+            ];
+            $userMap[$user->email] = $user;
+        }
 
-            $registrantId = null;
-            $joinUrl = $meeting->join_url;
+        Log::info('Batch registering ' . count($batchRegistrants) . ' users');
 
-            try {
-                $registrantResponse = $this->zoomService->addRegistrant($meeting->meeting_id, [
-                    'email' => $user->email,
-                    'first_name' => $firstName,
-                    'last_name' => $lastName,
-                ]);
+        // Execute batch registration
+        $zoomRegistrants = $this->zoomService->batchAddRegistrants($meeting->meeting_id, $batchRegistrants);
 
-                $registrantId = $registrantResponse['registrant_id'] ?? null;
-                $joinUrl = $registrantResponse['join_url'] ?? $joinUrl;
-            } catch (\Exception $e) {
-                Log::warning('Zoom addRegistrant failed, falling back to generic link', [
-                    'meeting_id' => $meeting->meeting_id,
-                    'email' => $user->email,
-                    'error' => $e->getMessage(),
-                ]);
-            }
+        // Process results
+        foreach ($zoomRegistrants as $zReg) {
+            $email = $zReg['email'] ?? null;
+            $joinUrl = $zReg['join_url'] ?? $meeting->join_url;
+            $registrantId = $zReg['registrant_id'] ?? null;
+            
+            if ($email && isset($userMap[$email])) {
+                $user = $userMap[$email];
+                
+                try {
+                     $registrant = ZoomMeetingRegistrant::create([
+                        'zoom_meeting_id' => $meeting->id,
+                        'user_id' => $user->id,
+                        'meeting_id' => $meeting->meeting_id,
+                        'email' => $email,
+                        'first_name' => $user->name,
+                        'registrant_id' => $registrantId,
+                        'join_url' => $joinUrl,
+                        'personalized_join_url' => $registrantId ? $joinUrl : null,
+                        'status' => 'registered', // Batch is typically auto-approved if specified
+                        'is_auto' => true,
+                        'is_manual' => false,
+                    ]);
 
-            try {
-                $registrant = ZoomMeetingRegistrant::create([
-                    'zoom_meeting_id' => $meeting->id,
-                    'user_id' => $user->id,
-                    'meeting_id' => $meeting->meeting_id,
-                    'email' => $user->email,
-                    'first_name' => $user->name,
-                    'registrant_id' => $registrantId,
-                    'join_url' => $joinUrl,
-                    'personalized_join_url' => $registrantId ? $joinUrl : null,
-                    'status' => 'registered',
-                    'is_auto' => true,
-                    'is_manual' => false,
-                ]);
+                    $user->notifyNow(new MeetingInvitationNotification($meeting, $joinUrl ?: $meeting->join_url));
+                    $registrant->markInvitationSent();
 
-                $user->notifyNow(new MeetingInvitationNotification($meeting, $joinUrl ?: $meeting->join_url));
-                $registrant->markInvitationSent();
+                    MeetingInvitation::create([
+                        'zoom_meeting_id' => $meeting->id,
+                        'user_id' => $user->id,
+                        'email' => $email,
+                        'status' => 'sent',
+                        'sent_at' => now(),
+                    ]);
 
-                MeetingInvitation::create([
-                    'zoom_meeting_id' => $meeting->id,
-                    'user_id' => $user->id,
-                    'email' => $user->email,
-                    'status' => 'sent',
-                    'sent_at' => now(),
-                ]);
-
-                $invitedCount++;
-                Log::info('Successfully invited (with fallback if needed): ' . $user->email);
-            } catch (\Exception $e) {
-                Log::error('Failed to persist or notify user: ' . $user->email, [
-                    'error' => $e->getMessage(),
-                ]);
+                    $invitedCount++;
+                } catch (\Exception $e) {
+                    Log::error('Failed to persist user after batch: ' . $email, ['error' => $e->getMessage()]);
+                }
             }
         }
 
@@ -453,66 +468,63 @@ class ZoomMeetingController extends Controller
             $emails = array_filter(array_map('trim', explode(',', $manualEmails)));
             Log::info('Processing ' . count($emails) . ' manual emails');
             
+            $guestBatch = [];
             foreach ($emails as $email) {
-                Log::info('Inviting manual email: ' . $email);
-                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    continue;
-                }
-
-                try {
-                    $registrantId = null;
-                    $joinUrl = $meeting->join_url;
-
-                    try {
-                        $registrantResponse = $this->zoomService->addRegistrant($meeting->meeting_id, [
-                            'email' => $email,
-                            'first_name' => 'Guest',
-                            'last_name' => 'User',
-                        ]);
-
-                        $registrantId = $registrantResponse['registrant_id'] ?? null;
-                        $joinUrl = $registrantResponse['join_url'] ?? $joinUrl;
-                    } catch (\Exception $apiException) {
-                        Log::warning('Zoom addRegistrant failed for manual email', [
-                            'meeting_id' => $meeting->meeting_id,
-                            'email' => $email,
-                            'error' => $apiException->getMessage(),
-                        ]);
-                    }
-
-                    $registrant = ZoomMeetingRegistrant::create([
-                        'zoom_meeting_id' => $meeting->id,
-                        'meeting_id' => $meeting->meeting_id,
+                if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    $guestBatch[] = [
                         'email' => $email,
                         'first_name' => 'Guest',
-                        'registrant_id' => $registrantId,
-                        'join_url' => $joinUrl,
-                        'personalized_join_url' => $registrantId ? $joinUrl : null,
-                        'status' => 'registered',
-                        'is_auto' => false,
-                        'is_manual' => true,
-                        'is_recurring_exempt' => $meeting->isRecurring(),
-                    ]);
+                        'last_name' => 'User',
+                    ];
+                }
+            }
 
-                    Notification::route('mail', $email)->notifyNow(
-                        new MeetingInvitationNotification($meeting, $joinUrl ?: $meeting->join_url, 'Guest')
-                    );
-                    $registrant->markInvitationSent();
+            if (!empty($guestBatch)) {
+                // Execute batch registration (Auto-Approve enabled)
+                // This ensures "Invited" status guests are immediately Approved
+                $guestResults = $this->zoomService->batchAddRegistrants($meeting->meeting_id, $guestBatch);
 
-                    MeetingInvitation::create([
-                        'zoom_meeting_id' => $meeting->id,
-                        'user_id' => null,
-                        'email' => $email,
-                        'status' => 'sent',
-                        'sent_at' => now(),
-                    ]);
+                foreach ($guestResults as $zReg) {
+                    $email = $zReg['email'] ?? null;
+                    $joinUrl = $zReg['join_url'] ?? $meeting->join_url;
+                    $registrantId = $zReg['registrant_id'] ?? null;
 
-                    $invitedCount++;
-                    Log::info('Successfully invited manual email (with fallback if needed): ' . $email);
-                } catch (\Exception $e) {
-                    Log::error('Failed to persist or notify manual email: ' . $email, [
-                        'error' => $e->getMessage(),
-                    ]);
+                    if ($email) {
+                        try {
+                            $registrant = ZoomMeetingRegistrant::create([
+                                'zoom_meeting_id' => $meeting->id,
+                                'meeting_id' => $meeting->meeting_id,
+                                'email' => $email,
+                                'first_name' => 'Guest',
+                                'registrant_id' => $registrantId,
+                                'join_url' => $joinUrl,
+                                'personalized_join_url' => $registrantId ? $joinUrl : null,
+                                'status' => 'registered', // Batch is typically auto-approved if specified
+                                'is_auto' => false,
+                                'is_manual' => true,
+                                'is_recurring_exempt' => $meeting->isRecurring(),
+                            ]);
+
+                            // User Requirement: "MUST GOT THE EMAIL"
+                            // We explicitly send our custom notification with the unique link
+                            Notification::route('mail', $email)->notifyNow(
+                                new MeetingInvitationNotification($meeting, $joinUrl ?: $meeting->join_url, 'Guest')
+                            );
+                            $registrant->markInvitationSent();
+
+                            MeetingInvitation::create([
+                                'zoom_meeting_id' => $meeting->id,
+                                'user_id' => null,
+                                'email' => $email,
+                                'status' => 'sent',
+                                'sent_at' => now(),
+                            ]);
+
+                            $invitedCount++;
+                        } catch (\Exception $e) {
+                            Log::error('Failed to persist manual guest: ' . $email, ['error' => $e->getMessage()]);
+                        }
+                    }
                 }
             }
         }
@@ -690,6 +702,9 @@ class ZoomMeetingController extends Controller
      */
     public function syncRegistrants(ZoomMeeting $zoomMeeting)
     {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Syncing registrants is disabled in demo mode.');
+        }
         try {
             $zoomRegistrants = $this->zoomService->getRegistrants($zoomMeeting->meeting_id);
             $syncedCount = 0;
@@ -723,6 +738,9 @@ class ZoomMeetingController extends Controller
      */
     public function resendInvitation(ZoomMeeting $zoomMeeting, ZoomMeetingRegistrant $registrant)
     {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Resending invitations is disabled in demo mode.');
+        }
         try {
             if ($registrant->user) {
                 $registrant->user->notify(new MeetingInvitationNotification($zoomMeeting, $registrant->personalized_join_url));
@@ -743,6 +761,9 @@ class ZoomMeetingController extends Controller
      */
     public function edit(ZoomMeeting $zoomMeeting)
     {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Editing meetings is disabled in demo mode.');
+        }
         if ($zoomMeeting->is_past) {
             return redirect()
                 ->route('admin.zoom-meetings.show', $zoomMeeting)
@@ -789,6 +810,9 @@ class ZoomMeetingController extends Controller
      */
     public function update(Request $request, ZoomMeeting $zoomMeeting)
     {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Updating meetings is disabled in demo mode.');
+        }
         $validated = $this->validateMeetingRequest($request, $zoomMeeting->id);
 
         try {
@@ -807,6 +831,9 @@ class ZoomMeetingController extends Controller
                     ->withErrors(['weekly_days' => 'Please select at least one day for a weekly recurring meeting.']);
             }
 
+            // ENFORCE REGISTRATION on update as well
+            $requiresRegistration = true;
+            
             $payload = array_merge($validated, [
                 'weekly_days' => $weeklyDaysCsv,
                 'auto_recording' => $request->boolean('recording_enabled') ? 'cloud' : 'none',
@@ -1048,6 +1075,9 @@ class ZoomMeetingController extends Controller
      */
     public function destroy(ZoomMeeting $zoomMeeting)
     {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Deleting meetings is disabled in demo mode.');
+        }
         try {
             // Try to delete from Zoom (will succeed even if already deleted due to 3001 handling)
             $this->zoomService->deleteMeeting($zoomMeeting->meeting_id);
@@ -1075,26 +1105,43 @@ class ZoomMeetingController extends Controller
     }
 
     /**
-     * Manual full sync
+     * Manual full sync - Comprehensive sync of meetings, attendance, and recordings
      */
     public function sync()
     {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Syncing meetings is disabled in demo mode.');
+        }
         try {
-            Log::info('Manual Zoom sync triggered.');
-            \Artisan::call('zoom:sync-meetings', ['--force' => true]);
+            Log::info('Manual comprehensive Zoom sync triggered.');
+            
+            // Run comprehensive sync with all operations chained
+            \Artisan::call('zoom:sync-meetings', [
+                '--comprehensive' => true,
+                '--force' => true,
+                '--days' => 3,
+            ]);
 
             $output = trim(\Artisan::output());
-            Log::info('Zoom sync artisan output', ['output' => $output]);
+            Log::info('Zoom comprehensive sync artisan output', ['output' => $output]);
 
-            $syncedCount = $this->extractSyncedCount($output);
-            $message = $syncedCount !== null
-                ? "Zoom meetings synced successfully. {$syncedCount} meetings processed."
-                : 'Zoom meetings synced successfully.';
+            // Parse results from output
+            $message = 'Zoom sync completed successfully.';
+            if (preg_match('/Meetings: (\d+) synced/', $output, $matches)) {
+                $message = "Comprehensive sync complete: {$matches[1]} meetings";
+            }
+            if (preg_match('/Attendance: (\d+) meetings processed, (\d+) participants/', $output, $matches)) {
+                $message .= ", {$matches[1]} attendance records, {$matches[2]} participants";
+            }
+            if (preg_match('/Recordings: (\d+) meetings processed/', $output, $matches)) {
+                $message .= ", {$matches[1]} recordings synced";
+            }
 
             return redirect()->route('admin.zoom-meetings.index')
-                ->with('success', $message);
+                ->with('success', $message)
+                ->with('show_deduction_report', true); // Flag to show report button
         } catch (\Exception $e) {
-            Log::error('Zoom sync failed', ['error' => $e->getMessage()]);
+            Log::error('Zoom comprehensive sync failed', ['error' => $e->getMessage()]);
             return back()->with('error', 'Sync failed: ' . $e->getMessage());
         }
     }
@@ -1117,6 +1164,9 @@ class ZoomMeetingController extends Controller
      */
     public function syncAttendance($id)
     {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Syncing attendance is disabled in demo mode.');
+        }
         try {
             $meeting = ZoomMeeting::with(['registrants.user'])->findOrFail($id);
 
@@ -1276,6 +1326,9 @@ class ZoomMeetingController extends Controller
 
                 if ($user) {
                     $matchedCount++;
+                    // Update Streak
+                    $user->updateStreak();
+
                     if (!$originalUserId) {
                         $this->subscriptionUsageService->consumeSessions($user, 1, [
                             'source' => 'zoom_attendance',
@@ -1289,7 +1342,7 @@ class ZoomMeetingController extends Controller
 
             $meeting->refresh()->updateParticipantCount();
 
-            $message = "✅ Attendance synced for {$syncedCount} participant" . ($syncedCount === 1 ? '' : 's') . '.';
+            $message = "??? Attendance synced for {$syncedCount} participant" . ($syncedCount === 1 ? '' : 's') . '.';
             if ($matchedCount) {
                 $message .= " Linked to {$matchedCount} portal user" . ($matchedCount === 1 ? '' : 's') . '.';
             }
@@ -1304,5 +1357,151 @@ class ZoomMeetingController extends Controller
             return back()->with('error', 'Attendance sync failed: ' . $e->getMessage());
         }
     }
+    /**
+     * Get session deduction report from most recent sync
+     * Returns JSON data for modal display
+     */
+    public function getDeductionReport()
+    {
+        try {
+            // Get deductions from the last attendance sync (last 5 minutes)
+            $redemptions = \App\Models\SubscriptionRedemption::where('source', 'zoom_attendance')
+                ->where('created_at', '>=', now()->subMinutes(5))
+                ->with(['user', 'subscription.plan'])
+                ->get();
 
+            // Extract meeting IDs and find topics
+            $meetingIds = $redemptions->map(fn($r) => $r->meta['zoom_meeting_id'] ?? null)->filter()->unique();
+            $meetings = \App\Models\ZoomMeeting::whereIn('id', $meetingIds)->get()->keyBy('id');
+
+            $data = $redemptions->map(function($r) use ($meetings) {
+                $mId = $r->meta['zoom_meeting_id'] ?? null;
+                $meeting = $meetings->get($mId);
+                return [
+                    'student' => $r->user?->name ?? 'Unknown',
+                    'plan' => $r->subscription?->plan?->name ?? 'N/A',
+                    'meeting' => $meeting?->topic ?? 'Unknown Meeting',
+                    'deducted' => $r->sessions_used,
+                    'remaining' => $r->remaining_after ?? $r->subscription?->remaining_sessions,
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'deductions' => $data
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Failed to get deduction report', ['error' => $e->getMessage()]);
+            return response()->json(['error' => true, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Show the form for adding participants to an existing meeting.
+     */
+    public function addParticipant(ZoomMeeting $zoomMeeting)
+    {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Adding participants is disabled in demo mode.');
+        }
+        // Get all valid subscribers
+        $users = ZoomMeeting::getValidSubscribers();
+        
+        // Exclude those already invited
+        $invitedUserIds = $zoomMeeting->registrants()
+            ->where('is_auto', true)
+            ->pluck('user_id')
+            ->filter()
+            ->toArray();
+            
+        $users = $users->whereNotIn('id', $invitedUserIds);
+
+        return view('admin.zoom-meetings.add-participant', compact('zoomMeeting', 'users'));
+    }
+
+    /**
+     * Store manual and bulk participants for an existing meeting.
+     */
+    public function storeParticipant(Request $request, ZoomMeeting $zoomMeeting)
+    {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Adding participants is disabled in demo mode.');
+        }
+        $validated = $request->validate([
+            'user_ids' => 'nullable|array',
+            'user_ids.*' => 'exists:users,id',
+            'manual_emails' => 'nullable|string',
+        ]);
+
+        try {
+            // Re-use invitations logic (which handles both selected users and manual emails)
+            $invitedCount = $this->autoInviteSubscribers(
+                $zoomMeeting, 
+                $validated['user_ids'] ?? [], 
+                $validated['manual_emails'] ?? ''
+            );
+
+            // Increment local count
+            $zoomMeeting->participants_count += $invitedCount;
+            $zoomMeeting->save();
+
+            return redirect()->route('admin.zoom-meetings.show', $zoomMeeting)
+                ->with('success', "Successfully invited {$invitedCount} participants to the meeting.");
+        } catch (\Exception $e) {
+            Log::error('Failed to add participants to meeting', [
+                'meeting_id' => $zoomMeeting->id,
+                'error' => $e->getMessage()
+            ]);
+            
+            return back()->with('error', 'Failed to add participants: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Retry sending failed invitations
+     */
+    public function retryInvites(ZoomMeeting $zoomMeeting)
+    {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Retrying invitations is disabled in demo mode.');
+        }
+        try {
+            $zoomMeeting->update(['invite_status' => 'processing']);
+            
+            // Re-run auto invite process - it handles skipping existing registrants
+            $count = $this->autoInviteSubscribers($zoomMeeting);
+            
+            $zoomMeeting->update(['invite_status' => 'completed']);
+
+            return back()->with('success', "Retried invitations. Processed {$count} users.");
+        } catch (\Exception $e) {
+            $zoomMeeting->update(['invite_status' => 'failed']);
+            Log::error('Retry invites failed', ['error' => $e->getMessage()]);
+            return back()->with('error', 'Retry failed: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Bulk destroy meetings
+     */
+    public function bulkDestroy(Request $request)
+    {
+        if (config('app.demo_mode')) {
+            return back()->with('error', 'Bulk deleting meetings is disabled in demo mode.');
+        }
+        $ids = explode(',', $request->input('ids'));
+
+        if (empty($ids)) {
+            return back()->with('error', 'No items selected.');
+        }
+
+        try {
+            ZoomMeeting::whereIn('id', $ids)->delete();
+            return back()->with('success', 'Selected meetings deleted successfully.');
+        } catch (\Exception $e) {
+            Log::error('Bulk delete failed', ['error' => $e->getMessage()]);
+            return back()->with('error', 'Error deleting meetings: ' . $e->getMessage());
+        }
+    }
 }
+

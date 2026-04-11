@@ -3,14 +3,11 @@
 namespace App\Notifications;
 
 use App\Models\ZoomMeeting;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class MeetingReminderNotification extends Notification implements ShouldQueue
+class MeetingReminderNotification extends Notification
 {
-    use Queueable;
 
     protected $meeting;
     protected $joinUrl;
@@ -58,6 +55,6 @@ class MeetingReminderNotification extends Notification implements ShouldQueue
                 return $mail->line("🔐 **Meeting Password:** {$this->meeting->password}");
             })
             ->line("See you on the mat! 🌸")
-            ->salutation("Namaste,\nYoga Time Team");
+            ->salutation("Namaste,\n" . config('app.name') . " Team");
     }
 }

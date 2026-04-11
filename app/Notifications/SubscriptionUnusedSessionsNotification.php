@@ -2,14 +2,11 @@
 
 namespace App\Notifications;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 use Illuminate\Notifications\Messages\MailMessage;
 
-class SubscriptionUnusedSessionsNotification extends Notification implements ShouldQueue
+class SubscriptionUnusedSessionsNotification extends Notification
 {
-    use Queueable;
 
     protected $subscription;
 

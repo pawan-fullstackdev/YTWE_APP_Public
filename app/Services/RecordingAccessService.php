@@ -24,6 +24,11 @@ class RecordingAccessService
      */
     public function canUserAccessRecording(User $user, Recording $recording): bool
     {
+        // Admins can always access recordings
+        if ($user->isAdmin()) {
+            return true;
+        }
+
         // Check if recording is available (within 48 hours)
         if (!$this->isRecordingAvailable($recording)) {
             return false;
@@ -70,58 +75,64 @@ class RecordingAccessService
     public function grantAccess(User $user, Recording $recording): RecordingAccess
     {
         return DB::transaction(function () use ($user, $recording) {
-            // Get active subscription
-            $subscription = $user->subscriptions()
-                ->where('status', 'active')
-                ->where('remaining_sessions', '>', 0)
-                ->where(function ($query) {
-                    $query->whereNull('valid_until')
-                        ->orWhere('valid_until', '>=', now());
-                })
-                ->lockForUpdate()
-                ->first();
+            $subscription = null;
+            
+            // Admins don't need subscriptions
+            if (!$user->isAdmin()) {
+                // Get active subscription for regular users
+                $subscription = $user->subscriptions()
+                    ->where('status', 'active')
+                    ->where('remaining_sessions', '>', 0)
+                    ->where(function ($query) {
+                        $query->whereNull('valid_until')
+                            ->orWhere('valid_until', '>=', now());
+                    })
+                    ->lockForUpdate()
+                    ->first();
 
-            if (!$subscription) {
-                Log::error('No active subscription found for recording access', [
-                    'user_id' => $user->id,
-                    'recording_id' => $recording->id,
-                ]);
-                throw new \Exception('No active subscription with available sessions found.');
-            }
+                if (!$subscription) {
+                    Log::error('No active subscription found for recording access', [
+                        'user_id' => $user->id,
+                        'recording_id' => $recording->id,
+                    ]);
+                    throw new \Exception('No active subscription with available sessions found.');
+                }
 
-            // Deduct session using SubscriptionUsageService
-            try {
-                $this->subscriptionUsageService->consumeSessions($user, 1, [
-                    'source' => 'recording_access',
-                    'recording_id' => $recording->id,
-                    'zoom_meeting_id' => $recording->zoom_meeting_id,
-                ]);
-            } catch (\Exception $e) {
-                Log::error('Failed to deduct session for recording access', [
-                    'user_id' => $user->id,
-                    'recording_id' => $recording->id,
-                    'error' => $e->getMessage(),
-                ]);
-                throw new \Exception('Failed to deduct session: ' . $e->getMessage());
+                // Deduct session using SubscriptionUsageService
+                try {
+                    $this->subscriptionUsageService->consumeSessions($user, 1, [
+                        'source' => 'recording_access',
+                        'recording_id' => $recording->id,
+                        'zoom_meeting_id' => $recording->zoom_meeting_id,
+                    ]);
+                } catch (\Exception $e) {
+                    Log::error('Failed to deduct session for recording access', [
+                        'user_id' => $user->id,
+                        'recording_id' => $recording->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                    throw new \Exception('Failed to deduct session: ' . $e->getMessage());
+                }
             }
 
             // Create access record
             $access = RecordingAccess::create([
                 'user_id' => $user->id,
                 'recording_id' => $recording->id,
-                'subscription_id' => $subscription->id,
+                'subscription_id' => $subscription ? $subscription->id : null,
                 'zoom_meeting_id' => $recording->zoom_meeting_id,
                 'status' => 'active',
                 'access_started_at' => now(),
                 'access_expires_at' => now()->addHours(24),
-                'session_deducted_at' => now(),
+                'session_deducted_at' => $user->isAdmin() ? null : now(),
             ]);
 
             Log::info('Recording access granted successfully', [
                 'user_id' => $user->id,
                 'recording_id' => $recording->id,
-                'subscription_id' => $subscription->id,
+                'subscription_id' => $subscription ? $subscription->id : 'admin',
                 'expires_at' => $access->access_expires_at,
+                'is_admin' => $user->isAdmin(),
             ]);
 
             return $access;
@@ -129,7 +140,7 @@ class RecordingAccessService
     }
 
     /**
-     * Check if recording is available (within 48 hours)
+     * Check if recording is available (within 24 hours for users)
      */
     public function isRecordingAvailable(Recording $recording): bool
     {
@@ -142,7 +153,7 @@ class RecordingAccessService
     }
 
     /**
-     * Get available recordings for user (last 48 hours with access status)
+     * Get available recordings for user (last 24 hours with access status)
      */
     public function getAvailableRecordingsForUser(User $user)
     {
@@ -176,3 +187,4 @@ class RecordingAccessService
         return $access->access_expires_at;
     }
 }
+

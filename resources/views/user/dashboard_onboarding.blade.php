@@ -11,7 +11,7 @@
             {{-- Left: Personal Connection --}}
             <div class="p-8 md:p-12 flex flex-col justify-center">
                 <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-bold uppercase tracking-wider w-fit mb-6">
-                    <i class="fas fa-heart"></i> Welcome to Yoga Time
+                    <i class="fas fa-heart"></i> Welcome to {{ config('app.name') }}
                 </div>
                 <h1 class="text-3xl md:text-4xl font-bold text-gray-900 leading-tight mb-4">
                     Let's start your wellness journey today.
@@ -49,17 +49,13 @@
                 </div>
             </div>
 
-            {{-- Right: Video Intro --}}
-            <div class="relative bg-black h-64 lg:h-auto">
-                <video 
-                    controls 
-                    class="absolute inset-0 w-full h-full object-cover"
-                    poster="{{ asset('storage/founder_message_thumb.jpg') }}">
-                    <source src="{{ asset('storage/founder_message.mp4') }}" type="video/mp4">
-                    Your browser does not support the video tag.
-                </video>
-                {{-- Overlay Gradient for smooth transition --}}
-                <div class="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent pointer-events-none"></div>
+            {{-- Right: Welcome Image --}}
+            <div class="relative bg-rose-50 h-[300px] lg:h-auto overflow-hidden group">
+                <img src="{{ asset('storage/founder_message_thumb.jpg') }}" 
+                     alt="Wellness Journey" 
+                     class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105">
+                {{-- Overlay Gradient for professional look --}}
+                <div class="absolute inset-0 bg-gradient-to-r from-rose-50/20 to-transparent pointer-events-none"></div>
             </div>
         </div>
     </div>
@@ -97,6 +93,61 @@
         {{-- Fade effect on sides --}}
         <div class="absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-gray-100 to-transparent pointer-events-none"></div>
     </div>
+
+    {{-- Recent Recordings (New for Onboarding) --}}
+    @if(isset($availableRecordings) && $availableRecordings->isNotEmpty())
+    <div class="bg-white rounded-2xl shadow-sm border border-rose-100 overflow-hidden mb-10">
+        <div class="px-6 py-4 border-b border-gray-100 bg-rose-50/50 flex items-center justify-between">
+            <div>
+                <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-lg bg-rose-100 flex items-center justify-center text-rose-600 text-sm">
+                        <i class="fas fa-video"></i>
+                    </span>
+                    Recent Class Recordings
+                </h2>
+                <p class="text-xs text-gray-500 mt-1 ml-10">Missed a live session? Catch up here. (Last 48 hours)</p>
+            </div>
+            <a href="{{ route('user.subscription') }}" class="text-xs font-bold text-rose-600 hover:text-rose-700 uppercase">Unlock Full Access</a>
+        </div>
+        <div class="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            @foreach($availableRecordings as $recording)
+                <div class="flex flex-col bg-white border border-gray-100 rounded-xl hover:shadow-md transition group h-full">
+                    <div class="p-4 flex-1">
+                        <div class="flex items-start gap-3">
+                            <div class="flex-shrink-0 w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center group-hover:bg-rose-100 transition">
+                                <i class="fas fa-play text-rose-500 text-sm"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="text-sm font-bold text-gray-900 line-clamp-2" title="{{ $recording->topic ?? optional($recording->meeting)->topic ?? 'Recording' }}">
+                                    {{ $recording->topic ?? optional($recording->meeting)->topic ?? 'Recording' }}
+                                </h3>
+                                <div class="flex items-center gap-3 mt-2 text-xs text-gray-500">
+                                    <span><i class="far fa-calendar mr-1"></i> {{ $recording->recorded_at ? \Carbon\Carbon::parse($recording->recorded_at)->setTimezone('Asia/Kolkata')->format('M d') : 'N/A' }}</span>
+                                    <span><i class="far fa-clock mr-1"></i> {{ $recording->recorded_at ? \Carbon\Carbon::parse($recording->recorded_at)->setTimezone('Asia/Kolkata')->format('h:i A') : 'N/A' }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="px-4 py-3 bg-gray-50 border-t border-gray-100 rounded-b-xl flex justify-between items-center">
+                        @if($recording->user_has_access)
+                             <button type="button" 
+                               onclick="openVideoModal('{{ $recording->play_url }}', '{{ addslashes($recording->topic ?? optional($recording->meeting)->topic ?? 'Recording') }}', '{{ optional($recording->meeting)->password ?? '' }}')"
+                               class="text-xs font-bold text-green-600 hover:text-green-700 flex items-center gap-1">
+                                <i class="fas fa-play-circle text-lg"></i> Watch Now
+                            </button>
+                        @else
+                            <button type="button"
+                                    onclick="showNoSessionsModal()"
+                                    class="text-xs font-bold text-gray-400 hover:text-rose-600 flex items-center gap-1 transition">
+                                <i class="fas fa-lock"></i> Unlock Recording
+                            </button>
+                        @endif
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
 
     {{-- Main Content Grid: 3 Columns --}}
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -305,6 +356,41 @@
     </div>
 </div>
 
+{{-- Video Modal (Admin Style) --}}
+<div id="videoModal" class="hidden fixed inset-0 bg-black bg-opacity-75 overflow-y-auto h-full w-full z-[70] flex items-center justify-center">
+    <div class="relative w-full max-w-6xl mx-auto p-6">
+        <div class="bg-white rounded-lg shadow-2xl overflow-hidden">
+            {{-- Simple Header - One Line --}}
+            <div class="bg-red-50 border-b-2 border-red-200 px-6 py-3 flex items-center justify-between">
+                <div class="flex items-center space-x-4 flex-1">
+                    <div class="flex items-center space-x-2">
+                        <i class="fas fa-video text-red-600"></i>
+                        <span id="videoModalTitle" class="font-semibold text-gray-800">Recording</span>
+                    </div>
+                    
+                    {{-- Password Display - Inline --}}
+                    <div id="passwordSection" style="display: none;" class="flex items-center space-x-2 ml-4 pl-4 border-l-2 border-red-300">
+                        <span class="text-sm text-gray-600">Passcode:</span>
+                        <code id="passwordDisplay" class="bg-white border border-red-300 text-red-600 px-3 py-1 rounded font-mono text-sm font-bold"></code>
+                        <button onclick="copyPassword()" class="text-red-600 hover:text-red-700 transition" title="Copy Password">
+                            <i class="far fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <button onclick="closeVideoModal()" class="text-gray-400 hover:text-gray-600 transition">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            {{-- Video Player --}}
+            <div class="relative aspect-video bg-black">
+                <iframe id="videoFrame" src="" class="w-full h-full border-0" allow="autoplay; fullscreen; microphone; camera" allowfullscreen></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
 {{-- Image Modal --}}
 <div id="imageModal" class="fixed inset-0 z-[60] hidden flex items-center justify-center bg-black/90 backdrop-blur-sm transition-opacity duration-300" onclick="closeImageModal()">
     <div class="relative max-w-4xl max-h-[90vh] p-2">
@@ -334,13 +420,81 @@ function closeImageModal() {
     document.getElementById('imageModal').classList.add('hidden');
 }
 
+// --- Video Modal Functions (Admin Style) ---
+let currentPassword = '';
+
+function openVideoModal(url, title, password = '') {
+    currentPassword = password;
+    
+    // Set title
+    document.getElementById('videoModalTitle').textContent = title;
+    
+    // Handle password - ALWAYS SHOW if exists
+    if (password && password.trim() !== '') {
+        // Try to append password to URL
+        const separator = url.includes('?') ? '&' : '?';
+        const urlWithPassword = `${url}${separator}pwd=${encodeURIComponent(password)}`;
+        document.getElementById('videoFrame').src = urlWithPassword;
+        
+        // ALWAYS Show password section
+        document.getElementById('passwordDisplay').textContent = password;
+        document.getElementById('passwordSection').style.display = 'flex';
+    } else {
+        document.getElementById('videoFrame').src = url;
+        document.getElementById('passwordSection').style.display = 'none';
+    }
+    
+    // Show modal
+    document.getElementById('videoModal').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeVideoModal() {
+    document.getElementById('videoModal').classList.add('hidden');
+    document.getElementById('videoFrame').src = '';
+    document.getElementById('passwordSection').style.display = 'none';
+    document.body.style.overflow = 'auto';
+    currentPassword = '';
+}
+
+function copyPassword() {
+    const password = currentPassword;
+    if (password) {
+        navigator.clipboard.writeText(password).then(() => {
+            // Show success feedback
+            const btn = event.target.closest('button');
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check text-green-600"></i>';
+            
+            setTimeout(() => {
+                btn.innerHTML = originalHTML;
+            }, 2000);
+        });
+    }
+}
+
 // Close modal when clicking outside
 window.onclick = function(event) {
     const noSessionsModal = document.getElementById('noSessionsModal');
+    const videoModal = document.getElementById('videoModal');
+    
     if (event.target == noSessionsModal) {
         closeNoSessionsModal();
     }
+    if (event.target == videoModal) {
+        closeVideoModal();
+    }
 }
+
+// Close on Escape key
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        closeVideoModal();
+        closeNoSessionsModal();
+        closeImageModal();
+    }
+});
 </script>
 
 @endsection
+

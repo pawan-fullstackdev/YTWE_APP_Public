@@ -26,7 +26,7 @@
                 </div>
                 <div class="text-right hidden sm:block">
                     <p class="text-sm text-gray-500">Price Paid</p>
-                    <p class="text-lg font-bold text-gray-900">₹{{ number_format($activeSubscription->plan->price) }}</p>
+                    <p class="text-lg font-bold text-gray-900">@if(config('app.demo_mode')) ***** @else ₹{{ number_format($activeSubscription->plan->price) }} @endif</p>
                 </div>
             </div>
 
@@ -72,7 +72,7 @@
                     </div>
                     <div>
                         <p class="text-sm font-medium text-purple-900">Started On</p>
-                        <p class="text-xl font-bold text-purple-700 mt-1">{{ \Carbon\Carbon::parse($activeSubscription->start_date)->format('M d, Y') }}</p>
+                        <p class="text-xl font-bold text-purple-700 mt-1">{{ \Carbon\Carbon::parse($activeSubscription->starts_at ?? $activeSubscription->activated_at)->format('M d, Y') }}</p>
                     </div>
                 </div>
 
@@ -94,7 +94,7 @@
                     </div>
                     <div>
                         <p class="text-xs text-gray-500 uppercase tracking-wide font-semibold">Price Paid</p>
-                        <p class="text-sm font-bold text-gray-900">₹{{ number_format($activeSubscription->plan->price) }}</p>
+                        <p class="text-sm font-bold text-gray-900">@if(config('app.demo_mode')) ***** @else ₹{{ number_format($activeSubscription->plan->price) }} @endif</p>
                     </div>
                 </div>
             </div>
@@ -150,7 +150,7 @@
                     <p class="text-sm text-gray-600 mt-1">Extend your plan validity to keep using your remaining sessions.</p>
                 </div>
                 <div class="hidden md:flex flex-col text-right text-xs text-gray-600">
-                    <span>Current Plan: <strong class="text-gray-900">{{ optional($extensionEligibleSubscription->plan)->name ?? '—' }}</strong></span>
+                    <span>Current Plan: <strong class="text-gray-900">{{ optional($extensionEligibleSubscription->plan)->name ?? '???' }}</strong></span>
                     <span>Remaining Sessions: <strong class="text-gray-900">{{ $extensionEligibleSubscription->remaining_sessions }}</strong></span>
                     <span>Expires: <strong class="text-red-600">{{ optional($extensionEligibleSubscription->valid_until)->format('d M Y') ?? 'No expiry' }}</strong></span>
                 </div>
@@ -196,7 +196,7 @@
                     @endif
 
                     <div class="mb-3">
-                        <span class="text-2xl font-bold text-red-600">₹{{ number_format($plan->price) }}</span>
+                        <span class="text-2xl font-bold text-red-600">@if(config('app.demo_mode')) ***** @else ₹{{ number_format($plan->price) }} @endif</span>
                     </div>
 
                     <ul class="space-y-1 mb-4 text-sm">
@@ -268,12 +268,24 @@
                                         Activate for Free
                                     </button>
                                 @elseif($isPaidTrialPlan)
-                                    <button type="button"
-                                            class="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium flex items-center justify-center text-sm"
-                                            onclick="window.dispatchEvent(new CustomEvent('open-paid-trial-modal'))">
-                                        <i class="fas fa-spa mr-2"></i>
-                                        Pay & Activate Trial
-                                    </button>
+                                    @if(isset($hasTrialIntake) && !$hasTrialIntake)
+                                        <button type="button"
+                                                class="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium flex items-center justify-center text-sm"
+                                                onclick="window.dispatchEvent(new CustomEvent('open-paid-trial-modal'))">
+                                            <i class="fas fa-spa mr-2"></i>
+                                            Complete Profile & Activate
+                                        </button>
+                                    @else
+                                        <button type="button" class="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium flex items-center justify-center text-sm"
+                                                data-plan-id="{{ $plan->id }}"
+                                                data-activation-mode="queue"
+                                                data-plan-name="{{ $plan->name }}"
+                                                data-plan-price="{{ $plan->price }}"
+                                                onclick="SubscriptionCheckout.start(event)">
+                                            <i class="fas fa-shopping-cart mr-2"></i>
+                                            Pay & Activate Trial
+                                        </button>
+                                    @endif
                                 @else
                                     <button type="button" class="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium flex items-center justify-center text-sm"
                                             data-plan-id="{{ $plan->id }}"
@@ -327,7 +339,7 @@
                                 <span class="text-gray-900">{{ $subscription->remaining_sessions }} / {{ $subscription->plan->sessions }}</span>
                             </td>
                             <td class="px-6 py-4 text-center text-sm font-medium text-gray-900">
-                                ₹{{ number_format($subscription->plan->price) }}
+                                @if(config('app.demo_mode')) ***** @else ₹{{ number_format($subscription->plan->price) }} @endif
                             </td>
                             <td class="px-6 py-4 text-center">
                                 <span class="inline-flex px-3 py-1 text-xs font-medium rounded-full 
@@ -395,7 +407,7 @@
                             @endphp
                             <tr class="hover:bg-gray-50">
                                 <td class="px-6 py-4 text-sm text-gray-700">
-                                    {{ optional($request->requested_at)->format('d M Y, h:i A') ?? '—' }}
+                                    {{ optional($request->requested_at)->format('d M Y, h:i A') ?? '???' }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-700">
                                     @if($isExtension)
@@ -416,20 +428,20 @@
                                     @elseif($isTopUp)
                                         <span class="font-semibold text-gray-900">{{ $request->custom_sessions }} sessions</span>
                                     @else
-                                        —
+                                        ???
                                     @endif
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-700">
                                     <div class="flex flex-col">
-                                        <span class="font-medium text-gray-900">{{ $plan->name ?? '—' }}</span>
-                                        <span class="text-xs text-gray-500">Remaining sessions: {{ optional($subscription)->remaining_sessions ?? '—' }}</span>
+                                        <span class="font-medium text-gray-900">{{ $plan->name ?? '???' }}</span>
+                                        <span class="text-xs text-gray-500">Remaining sessions: {{ optional($subscription)->remaining_sessions ?? '???' }}</span>
                                     </div>
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-700">
-                                    {{ optional($request->processed_at)->format('d M Y, h:i A') ?? '—' }}
+                                    {{ optional($request->processed_at)->format('d M Y, h:i A') ?? '???' }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-700 max-w-xs">
-                                    {{ $request->admin_notes ?? '—' }}
+                                    {{ $request->admin_notes ?? '???' }}
                                 </td>
                                 <td class="px-6 py-4 text-center">
                                     <span class="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-full {{ $statusBadge }}">
@@ -654,3 +666,4 @@
 
 </div>
 @endsection
+

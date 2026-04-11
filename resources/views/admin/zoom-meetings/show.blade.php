@@ -102,6 +102,27 @@
                     @endif
 
                     <div class="pt-4 border-t border-gray-200 flex flex-wrap gap-3">
+                        @if(config('app.demo_mode'))
+                        <button onclick="alert('No API allowed on demo'); return false;" class="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg shadow opacity-50 cursor-not-allowed">
+                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                            Start Meeting (Host)
+                        </button>
+                        <button onclick="alert('No API allowed on demo'); return false;" class="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg shadow opacity-50 cursor-not-allowed">
+                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            Join Meeting
+                        </button>
+                        <button onclick="alert('No API allowed on demo'); return false;" class="inline-flex items-center px-4 py-2 bg-gray-600 text-white rounded-lg shadow opacity-50 cursor-not-allowed">
+                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                            Copy Link
+                        </button>
+                        @else
                         <a href="{{ $zoomMeeting->start_url }}" target="_blank" 
                            class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow transition">
                             <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -124,19 +145,111 @@
                             </svg>
                             Copy Link
                         </button>
+                        @endif
                     </div>
                 </div>
             </div>
 
             <!-- Participants Card -->
             <div class="bg-white shadow-lg rounded-lg overflow-hidden">
-                <div class="bg-gradient-to-r from-orange-600 to-orange-700 px-6 py-4">
+                <div class="bg-gradient-to-r from-orange-600 to-orange-700 px-6 py-4 flex justify-between items-center">
                     @if($zoomMeeting->start_time->isFuture())
                         <h2 class="text-xl font-semibold text-white">Invited Participants ({{ $registrants->count() }})</h2>
+                        @if(config('app.demo_mode'))
+                        <button onclick="alert('No API allowed on demo'); return false;" class="px-3 py-1 bg-white text-orange-600 rounded text-sm font-semibold shadow opacity-50 cursor-not-allowed">
+                            + Add Participant
+                        </button>
+                        @else
+                        <button onclick="document.getElementById('addParticipantModal').classList.remove('hidden')" 
+                                class="px-3 py-1 bg-white text-orange-600 rounded text-sm font-semibold hover:bg-orange-50 transition shadow">
+                            + Add Participant
+                        </button>
+                        @endif
                     @else
                         <h2 class="text-xl font-semibold text-white">Participants ({{ $zoomMeeting->attendances->count() }})</h2>
                     @endif
                 </div>
+
+    <!-- Add Participant Modal -->
+    <div id="addParticipantModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-center min-h-screen px-4 text-center sm:p-0">
+            <!-- Backdrop -->
+            <div class="fixed inset-0 bg-gray-900 bg-opacity-60 transition-opacity backdrop-blur-sm" aria-hidden="true" onclick="document.getElementById('addParticipantModal').classList.add('hidden')"></div>
+
+            <!-- Modal Panel -->
+            <div class="relative inline-block bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:max-w-md sm:w-full border border-gray-100">
+                <form action="{{ route('admin.zoom-meetings.add-participant', $zoomMeeting) }}" method="POST">
+                    @csrf
+                    
+                    <!-- Header -->
+                    <div class="bg-gray-50 px-6 py-5 border-b border-gray-100 flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <div class="bg-orange-100 p-2 rounded-full">
+                                <svg class="h-6 w-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path>
+                                </svg>
+                            </div>
+                            <h3 class="text-lg leading-6 font-bold text-gray-900" id="modal-title">
+                                Add Participant
+                            </h3>
+                        </div>
+                        <button type="button" class="text-gray-400 hover:text-gray-500 transition-colors" onclick="document.getElementById('addParticipantModal').classList.add('hidden')">
+                            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- Body -->
+                    <div class="px-6 py-6">
+                        <p class="text-sm text-gray-600 mb-6 bg-orange-50 text-orange-800 p-4 rounded-xl border border-orange-100 flex items-start">
+                            <svg class="w-5 h-5 mr-3 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span>Manually add a guest to the meeting. They will receive an email invitation instantly.</span>
+                        </p>
+                        
+                        <div class="space-y-5">
+                            <div>
+                                <label for="name" class="block text-sm font-semibold text-gray-700 mb-1">Full Name</label>
+                                <input type="text" name="name" id="name" required 
+                                    class="block w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-gray-900 placeholder-gray-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-orange-500/10 focus:border-orange-500 transition-all duration-200"
+                                    placeholder="e.g. YTWP">
+                            </div>
+                            <div>
+                                <label for="email" class="block text-sm font-semibold text-gray-700 mb-1">Email Address</label>
+                                <input type="email" name="email" id="email" required 
+                                    class="block w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-gray-900 placeholder-gray-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-orange-500/10 focus:border-orange-500 transition-all duration-200"
+                                    placeholder="admin@yogatimewithprachi.com">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Footer -->
+                    <div class="bg-gray-50 px-6 py-4 flex flex-row-reverse gap-3">
+                        @if(config('app.demo_mode'))
+                        <button type="button" onclick="alert('No API allowed on demo'); return false;" class="w-full sm:w-auto inline-flex justify-center items-center px-6 py-2.5 bg-orange-600 text-white font-semibold rounded-xl shadow-lg opacity-50 cursor-not-allowed">
+                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path>
+                            </svg>
+                            Add & Invite
+                        </button>
+                        @else
+                        <button type="submit" class="w-full sm:w-auto inline-flex justify-center items-center px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-xl shadow-lg shadow-orange-500/30 hover:shadow-orange-500/40 hover:-translate-y-0.5 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500">
+                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path>
+                            </svg>
+                            Add & Invite
+                        </button>
+                        @endif
+                        <button type="button" class="mt-3 sm:mt-0 w-full sm:w-auto inline-flex justify-center items-center px-6 py-2.5 bg-white border border-gray-300 text-gray-700 font-medium rounded-xl hover:bg-gray-50 hover:text-gray-900 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-200" onclick="document.getElementById('addParticipantModal').classList.add('hidden')">
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
                 <div class="p-6">
                     @if($zoomMeeting->start_time->isFuture())
                         @if($registrants->count() > 0)
@@ -156,7 +269,7 @@
                                                     <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 inline-block">
                                                         {{ $registrant->user ? 'Portal User' : 'Guest Registrant' }}
                                                     </span>
-                                                    <span class="ml-2 text-gray-500">Joined via {{ $registrant->is_manual ? 'Manual Invite' : 'Auto Invite' }}</span>
+                                                    <span class="ml-2 text-gray-500">Invited via {{ $registrant->is_manual ? 'Manual Invite' : 'Auto Invite' }}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -217,33 +330,67 @@
 
         <!-- Actions & Recording Sidebar -->
         <div class="space-y-6">
+            <!-- Invitation Status Section -->
+            <div class="bg-white shadow-lg rounded-lg overflow-hidden mb-6">
+                <div class="bg-gradient-to-r from-purple-600 to-purple-700 px-6 py-4">
+                    <h3 class="text-lg font-semibold text-white">Invitation Status</h3>
+                </div>
+                <div class="p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            @include("admin.zoom-meetings.partials.invite-status-badge", ["meeting" => $zoomMeeting])
+                        </div>
+                        <div>
+                            @include("admin.zoom-meetings.partials.retry-invite-button", ["meeting" => $zoomMeeting])
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Quick Actions -->
             <div class="bg-white shadow-lg rounded-lg overflow-hidden">
                 <div class="bg-gradient-to-r from-gray-700 to-gray-800 px-6 py-4">
                     <h2 class="text-xl font-semibold text-white">Actions</h2>
                 </div>
                 <div class="p-6 space-y-3">
-                    @if($zoomMeeting->is_upcoming)
-                        <a href="{{ route('admin.zoom-meetings.edit', $zoomMeeting) }}" 
-                           class="w-full inline-flex items-center justify-center px-4 py-3 bg-orange-600 hover:bg-orange-700 text-white rounded-lg shadow transition">
-                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
-                            </svg>
-                            Edit Meeting
-                        </a>
-                    @endif
-                    <form action="{{ route('admin.zoom-meetings.destroy', $zoomMeeting) }}" method="POST" 
-                          onsubmit="return confirm('Are you sure you want to delete this meeting?')">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" 
-                                class="w-full inline-flex items-center justify-center px-4 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg shadow transition">
+                    @if(config('app.demo_mode'))
+                        @if($zoomMeeting->is_upcoming)
+                            <button onclick="alert('No API allowed on demo'); return false;" class="w-full inline-flex items-center justify-center px-4 py-3 bg-orange-600 text-white rounded-lg shadow opacity-50 cursor-not-allowed">
+                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                </svg>
+                                Edit Meeting
+                            </button>
+                        @endif
+                        <button onclick="alert('No API allowed on demo'); return false;" class="w-full inline-flex items-center justify-center px-4 py-3 bg-red-600 text-white rounded-lg shadow opacity-50 cursor-not-allowed">
                             <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                             </svg>
                             Delete Meeting
                         </button>
-                    </form>
+                    @else
+                        @if($zoomMeeting->is_upcoming)
+                            <a href="{{ route('admin.zoom-meetings.edit', $zoomMeeting) }}" 
+                               class="w-full inline-flex items-center justify-center px-4 py-3 bg-orange-600 hover:bg-orange-700 text-white rounded-lg shadow transition">
+                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                </svg>
+                                Edit Meeting
+                            </a>
+                        @endif
+                        <form action="{{ route('admin.zoom-meetings.destroy', $zoomMeeting) }}" method="POST" 
+                              onsubmit="return confirm('Are you sure you want to delete this meeting?')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" 
+                                    class="w-full inline-flex items-center justify-center px-4 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg shadow transition">
+                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                </svg>
+                                Delete Meeting
+                            </button>
+                        </form>
+                    @endif
                 </div>
             </div>
 
@@ -252,15 +399,24 @@
                 <div class="bg-gradient-to-r from-indigo-600 to-indigo-700 px-6 py-4 flex items-center justify-between">
                     <h2 class="text-xl font-semibold text-white">Zoom Meeting Recording</h2>
                     @if($zoomMeeting->is_past)
-                        <form method="POST" action="{{ route('admin.zoom-meetings.recordings.sync', $zoomMeeting) }}">
-                            @csrf
-                            <button type="submit" class="inline-flex items-center px-3 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-medium rounded-lg border border-white/30">
+                        @if(config('app.demo_mode'))
+                            <button type="button" onclick="alert('No API allowed on demo'); return false;" class="inline-flex items-center px-3 py-2 bg-white/10 text-white text-xs font-medium rounded-lg border border-white/30 opacity-50 cursor-not-allowed">
                                 <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582M20 20v-5h-.581M5.5 9A7.5 7.5 0 0119 9M4 14a7.5 7.5 0 0013.5 0"></path>
                                 </svg>
                                 Sync from Zoom
                             </button>
-                        </form>
+                        @else
+                            <form method="POST" action="{{ route('admin.zoom-meetings.recordings.sync', $zoomMeeting) }}">
+                                @csrf
+                                <button type="submit" class="inline-flex items-center px-3 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-medium rounded-lg border border-white/30">
+                                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582M20 20v-5h-.581M5.5 9A7.5 7.5 0 0119 9M4 14a7.5 7.5 0 0013.5 0"></path>
+                                    </svg>
+                                    Sync from Zoom
+                                </button>
+                            </form>
+                        @endif
                     @endif
                 </div>
                 <div class="p-6 space-y-3">
@@ -284,27 +440,46 @@
                                         </p>
                                         <div class="mt-3 flex flex-wrap gap-2">
                                             @if($recording->play_url)
-                                                <a href="{{ $recording->play_url }}" target="_blank"
-                                                   class="inline-flex items-center px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg shadow transition">
-                                                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                                    </svg>
-                                                    Watch Recording
-                                                </a>
+                                                @if(config('app.demo_mode'))
+                                                    <button onclick="alert('No API allowed on demo'); return false;" class="inline-flex items-center px-3 py-2 bg-blue-600 text-white text-xs font-medium rounded-lg shadow opacity-50 cursor-not-allowed">
+                                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                                        </svg>
+                                                        Watch Recording
+                                                    </button>
+                                                @else
+                                                    <a href="{{ $recording->play_url }}" target="_blank"
+                                                       class="inline-flex items-center px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg shadow transition">
+                                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                                        </svg>
+                                                        Watch Recording
+                                                    </a>
+                                                @endif
                                             @endif
 
-                                            <form action="{{ route('admin.zoom-meetings.recordings.destroy', [$zoomMeeting, $recording]) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this recording from Zoom? This action cannot be undone.');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit"
-                                                    class="inline-flex items-center px-3 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-lg shadow transition">
+                                            @if(config('app.demo_mode'))
+                                                <button type="button" onclick="alert('No API allowed on demo'); return false;" class="inline-flex items-center px-3 py-2 bg-red-600 text-white text-xs font-medium rounded-lg shadow opacity-50 cursor-not-allowed">
                                                     <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                                                     </svg>
                                                     Delete Recording
                                                 </button>
-                                            </form>
+                                            @else
+                                                <form action="{{ route('admin.zoom-meetings.recordings.destroy', [$zoomMeeting, $recording]) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this recording from Zoom? This action cannot be undone.');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit"
+                                                        class="inline-flex items-center px-3 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-lg shadow transition">
+                                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                                        </svg>
+                                                        Delete Recording
+                                                    </button>
+                                                </form>
+                                            @endif
                                         </div>
                                         @if($recording->expires_at)
                                             <p class="mt-2 text-xs text-gray-500">

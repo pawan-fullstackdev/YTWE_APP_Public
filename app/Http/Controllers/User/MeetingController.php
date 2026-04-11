@@ -31,11 +31,14 @@ class MeetingController extends Controller
             'recordings',
         ]);
         
+        // Use UTC for database comparison (start_time is stored in UTC)
+        $nowUtc = now()->setTimezone('UTC');
+        
         if ($filter === 'upcoming') {
-            $query->where('start_time', '>', now())
+            $query->where('start_time', '>', $nowUtc)
                   ->orderBy('start_time', 'asc');
         } elseif ($filter === 'past') {
-            $query->where('start_time', '<', now())
+            $query->where('start_time', '<', $nowUtc)
                   ->orderBy('start_time', 'desc');
         } else {
             $query->orderBy('start_time', 'desc');
@@ -55,17 +58,17 @@ class MeetingController extends Controller
             return $meeting;
         });
         
-        // Statistics
+        // Statistics - use UTC for database comparison
         $stats = [
             'total' => ZoomMeeting::whereHas('registrants', function($q) use ($user) {
                 $q->where('user_id', $user->id);
             })->count(),
             'upcoming' => ZoomMeeting::whereHas('registrants', function($q) use ($user) {
                 $q->where('user_id', $user->id);
-            })->where('start_time', '>', now())->count(),
+            })->where('start_time', '>', $nowUtc)->count(),
             'past' => ZoomMeeting::whereHas('registrants', function($q) use ($user) {
                 $q->where('user_id', $user->id);
-            })->where('start_time', '<', now())->count(),
+            })->where('start_time', '<', $nowUtc)->count(),
         ];
         
         return view('user.meetings.index', compact('meetings', 'stats', 'filter'));

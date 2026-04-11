@@ -124,11 +124,11 @@
         </div>
 
         <!-- Search & Filters -->
-        <form method="GET" class="grid gap-3 md:grid-cols-5">
-            <div class="md:col-span-2">
+        <form method="GET" class="grid gap-3 md:grid-cols-6">
+            <div class="md:col-span-1">
                 <label for="search" class="sr-only">Search</label>
                 <input type="text" id="search" name="search" value="{{ $search ?? '' }}"
-                       placeholder="Search by name or email..."
+                       placeholder="Search..."
                        class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-red-500">
             </div>
             <div>
@@ -163,6 +163,16 @@
                     @endforeach
                 </select>
             </div>
+            <div>
+                <label for="per_page" class="sr-only">Rows</label>
+                <select id="per_page" name="per_page" onchange="this.form.submit()"
+                        class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500">
+                    <option value="10" {{ $perPage == 10 ? 'selected' : '' }}>10 per page</option>
+                    <option value="25" {{ $perPage == 25 ? 'selected' : '' }}>25 per page</option>
+                    <option value="50" {{ $perPage == 50 ? 'selected' : '' }}>50 per page</option>
+                    <option value="100" {{ $perPage == 100 ? 'selected' : '' }}>100 per page</option>
+                </select>
+            </div>
             <div class="flex items-stretch gap-2">
                 <input type="hidden" name="sort_by" value="{{ $sortBy ?? '' }}">
                 <input type="hidden" name="sort_dir" value="{{ $sortDir ?? '' }}">
@@ -180,11 +190,60 @@
                 <table class="min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">User</th>
-                            <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Email</th>
-                            <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">Role</th>
-                            <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">Plan</th>
-                            <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">Status</th>
+                            @php
+                                $currentSort = $sortBy ?? 'name';
+                                $currentDir = $sortDir ?? 'asc';
+                            @endphp
+                            <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'name', 'sort_dir' => ($currentSort === 'name' && $currentDir === 'asc') ? 'desc' : 'asc']) }}" class="flex items-center gap-1 hover:text-red-600">
+                                    User
+                                    @if($currentSort === 'name')
+                                        <span class="text-red-600">{{ $currentDir === 'asc' ? '↑' : '↓' }}</span>
+                                    @else
+                                        <span class="text-gray-400">↕</span>
+                                    @endif
+                                </a>
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'email', 'sort_dir' => ($currentSort === 'email' && $currentDir === 'asc') ? 'desc' : 'asc']) }}" class="flex items-center gap-1 hover:text-red-600">
+                                    Email
+                                    @if($currentSort === 'email')
+                                        <span class="text-red-600">{{ $currentDir === 'asc' ? '↑' : '↓' }}</span>
+                                    @else
+                                        <span class="text-gray-400">↕</span>
+                                    @endif
+                                </a>
+                            </th>
+                            <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'role', 'sort_dir' => ($currentSort === 'role' && $currentDir === 'asc') ? 'desc' : 'asc']) }}" class="flex items-center justify-center gap-1 hover:text-red-600">
+                                    Role
+                                    @if($currentSort === 'role')
+                                        <span class="text-red-600">{{ $currentDir === 'asc' ? '↑' : '↓' }}</span>
+                                    @else
+                                        <span class="text-gray-400">↕</span>
+                                    @endif
+                                </a>
+                            </th>
+                            <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'plan', 'sort_dir' => ($currentSort === 'plan' && $currentDir === 'asc') ? 'desc' : 'asc']) }}" class="flex items-center justify-center gap-1 hover:text-red-600">
+                                    Plan
+                                    @if($currentSort === 'plan')
+                                        <span class="text-red-600">{{ $currentDir === 'asc' ? '↑' : '↓' }}</span>
+                                    @else
+                                        <span class="text-gray-400">↕</span>
+                                    @endif
+                                </a>
+                            </th>
+                            <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'status', 'sort_dir' => ($currentSort === 'status' && $currentDir === 'asc') ? 'desc' : 'asc']) }}" class="flex items-center justify-center gap-1 hover:text-red-600">
+                                    Status
+                                    @if($currentSort === 'status')
+                                        <span class="text-red-600">{{ $currentDir === 'asc' ? '↑' : '↓' }}</span>
+                                    @else
+                                        <span class="text-gray-400">↕</span>
+                                    @endif
+                                </a>
+                            </th>
                             <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">Actions</th>
                         </tr>
                     </thead>
@@ -203,7 +262,7 @@
                                 <td class="px-6 py-4">
                                     <div class="flex items-center">
                                         <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-red-100">
-                                            <span class="text-lg font-bold text-red-600">{{ strtoupper(substr($user->name, 0, 1)) }}</span>
+                                            <span class="text-lg font-bold text-red-600">{{ strtoupper(substr($user->name ?? 'U', 0, 1)) }}</span>
                                         </div>
                                         <div class="ml-4">
                                             <div class="text-sm font-semibold text-gray-900">{{ $user->name }}</div>
@@ -214,15 +273,21 @@
                                 <td class="px-6 py-4 text-sm text-gray-700">{{ $user->email }}</td>
                                 <td class="px-6 py-4 text-center text-sm capitalize text-gray-800">{{ $user->role }}</td>
                                 <td class="px-6 py-4 text-center text-sm text-gray-600">
-                                    {{ optional($user->subscriptions->first()->plan ?? null)->name ?? '—' }}
+                                    @php
+                                        // Find the truly active subscription using the model's logic
+                                        $activeSub = $user->subscriptions->first(fn($sub) => $sub->status === 'active');
+                                        $displayPlan = $activeSub ? (optional($activeSub->plan)->name ?? 'Plan') : ($user->latest_plan_name ?? '—');
+                                    @endphp
+                                    {{ $displayPlan }}
                                 </td>
                                 <td class="px-6 py-4 text-center">
                                     @php
-                                        $status = $user->subscriptions->first()->status ?? 'inactive';
+                                        // Status logic: "Active" if any vald sub exists, otherwise "Expired"
+                                        $statusLabel = $activeSub ? 'Active' : 'Expired';
+                                        $statusColor = $activeSub ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700';
                                     @endphp
-                                    <span class="rounded-full px-3 py-1 text-xs font-semibold 
-                                        {{ $status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600' }}">
-                                        {{ ucfirst($status) }}
+                                    <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $statusColor }}">
+                                        {{ $statusLabel }}
                                     </span>
                                 </td>
                                 <td class="px-6 py-4 text-center">

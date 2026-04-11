@@ -14,6 +14,7 @@ class SubscriptionRedemption extends Model
         'subscription_id',
         'user_id',
         'sessions_used',
+        'remaining_after',
         'redeemed_at',
         'source',
         'meta',

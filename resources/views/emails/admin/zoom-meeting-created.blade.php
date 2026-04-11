@@ -11,4 +11,4 @@
 
 <p>You can manage this meeting from the admin Zoom Meetings section.</p>
 
-<p>— Yoga Time System</p>
+<p>— {{ config('app.name') }} System</p>

@@ -1,178 +1,199 @@
 @extends('layouts.user')
 
-@section('page-title', 'My Attendance')
+@section('page-title', 'Session Usage History')
 
 @section('content')
 <div class="space-y-6">
+
+    <!-- Plan Summary Card -->
+    @if($activeSubscription)
+    <div class="bg-gradient-to-r from-red-50 to-white rounded-xl shadow-lg p-6 border border-red-100">
+        <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+            <div class="flex items-center gap-4">
+                <div class="bg-white p-4 rounded-full shadow-sm">
+                    <i class="fas fa-crown text-red-600 text-2xl"></i>
+                </div>
+                <div>
+                    <h2 class="text-lg font-bold text-red-900 uppercase tracking-wide">Current Plan</h2>
+                    <p class="text-2xl font-bold text-gray-900">@if(config('app.demo_mode')) Yoga Class Plan #{{ optional($activeSubscription->plan)->id ?? '0' }} @else {{ optional($activeSubscription->plan)->name ?? 'Plan' }} @endif</p>
+                    <p class="text-sm text-gray-600">Valid until @if(config('app.demo_mode')) *** @else {{ $activeSubscription->valid_until ? \Carbon\Carbon::parse($activeSubscription->valid_until)->timezone('Asia/Kolkata')->format('M d, Y') : 'N/A' }} @endif</p>
+                </div>
+            </div>
+
+            <div class="flex gap-8 text-center">
+                <div>
+                    <p class="text-xs text-gray-500 uppercase font-semibold">Available</p>
+                    <p class="text-3xl font-bold text-gray-900">{{ $stats['balance'] }}</p>
+                </div>
+                <div class="h-12 w-px bg-red-200"></div>
+                <div>
+                    <p class="text-xs text-gray-500 uppercase font-semibold">Used</p>
+                    <p class="text-3xl font-bold text-red-600">{{ $stats['total_used'] }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
     
-    <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-green-500">
-            <div class="flex items-center justify-between">
+    <!-- Stats Row -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="bg-white rounded-lg shadow-sm p-5 border-l-4 border-blue-500">
+            <div class="flex justify-between items-center">
                 <div>
-                    <p class="text-gray-500 text-sm font-medium">Total Attended</p>
-                    <p class="text-3xl font-bold text-gray-800 mt-2">{{ $stats['total_attended'] }}</p>
+                    <p class="text-gray-500 text-xs font-bold uppercase">Total Redemptions</p>
+                    <p class="text-2xl font-bold text-gray-800 mt-1">{{ $stats['total_used'] }}</p>
                 </div>
-                <div class="bg-green-100 rounded-full p-3">
-                    <i class="fas fa-check-circle text-green-600 text-2xl"></i>
-                </div>
+                <div class="bg-blue-50 p-3 rounded-lg"><i class="fas fa-history text-blue-500"></i></div>
             </div>
         </div>
-
-        <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-blue-500">
-            <div class="flex items-center justify-between">
+        <div class="bg-white rounded-lg shadow-sm p-5 border-l-4 border-green-500">
+            <div class="flex justify-between items-center">
                 <div>
-                    <p class="text-gray-500 text-sm font-medium">Total Hours</p>
-                    <p class="text-3xl font-bold text-gray-800 mt-2">{{ $stats['total_hours'] }}</p>
+                    <p class="text-gray-500 text-xs font-bold uppercase">Live Classes</p>
+                    <p class="text-2xl font-bold text-gray-800 mt-1">{{ $stats['attendance_count'] }}</p>
                 </div>
-                <div class="bg-blue-100 rounded-full p-3">
-                    <i class="fas fa-clock text-blue-600 text-2xl"></i>
-                </div>
+                <div class="bg-green-50 p-3 rounded-lg"><i class="fas fa-video text-green-500"></i></div>
             </div>
         </div>
-
-        <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-purple-500">
-            <div class="flex items-center justify-between">
+        <div class="bg-white rounded-lg shadow-sm p-5 border-l-4 border-purple-500">
+            <div class="flex justify-between items-center">
                 <div>
-                    <p class="text-gray-500 text-sm font-medium">This Month</p>
-                    <p class="text-3xl font-bold text-gray-800 mt-2">{{ $stats['this_month'] }}</p>
+                    <p class="text-gray-500 text-xs font-bold uppercase">Recordings Watched</p>
+                    <p class="text-2xl font-bold text-gray-800 mt-1">{{ $stats['recording_count'] }}</p>
                 </div>
-                <div class="bg-purple-100 rounded-full p-3">
-                    <i class="fas fa-calendar-check text-purple-600 text-2xl"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-yellow-500">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-gray-500 text-sm font-medium">Attendance Rate</p>
-                    <p class="text-3xl font-bold text-gray-800 mt-2">{{ $stats['attendance_rate'] }}%</p>
-                </div>
-                <div class="bg-yellow-100 rounded-full p-3">
-                    <i class="fas fa-chart-line text-yellow-600 text-2xl"></i>
-                </div>
-            </div>
-            <div class="mt-3">
-                <div class="w-full bg-gray-200 rounded-full h-2">
-                    <div class="bg-yellow-600 h-2 rounded-full transition-all" style="width: {{ $stats['attendance_rate'] }}%"></div>
-                </div>
+                <div class="bg-purple-50 p-3 rounded-lg"><i class="fas fa-play-circle text-purple-500"></i></div>
             </div>
         </div>
     </div>
 
-    <!-- Monthly Chart -->
-    <div class="bg-white rounded-lg shadow-md p-6">
-        <h2 class="text-lg font-semibold text-gray-800 mb-4">
-            <i class="fas fa-chart-bar text-red-600 mr-2"></i>
-            Attendance Trend (Last 6 Months)
-        </h2>
-        <div class="flex items-end justify-between h-64 space-x-2">
-            @foreach($monthlyData as $data)
-                <div class="flex-1 flex flex-col items-center">
-                    <div class="w-full bg-red-500 rounded-t-lg hover:bg-red-600 transition relative group" 
-                         style="height: {{ $data['count'] > 0 ? ($data['count'] / max(array_column($monthlyData, 'count'))) * 100 : 5 }}%">
-                        <div class="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap">
-                            {{ $data['count'] }} sessions
-                        </div>
-                    </div>
-                    <p class="text-xs text-gray-600 mt-2 text-center">{{ $data['month'] }}</p>
-                </div>
-            @endforeach
-        </div>
-    </div>
-
-    <!-- Attendance History -->
+    <!-- Usage History Table -->
     <div class="bg-white rounded-lg shadow-md overflow-hidden">
-        <div class="px-6 py-4 bg-gradient-to-r from-green-50 to-white border-b">
-            <div class="flex items-center justify-between">
-                <h2 class="text-lg font-semibold text-gray-800">Attendance History</h2>
-                
-                <!-- Filter Form -->
-                <form method="GET" class="flex items-center space-x-3">
-                    <select name="status" class="px-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-red-500">
-                        <option value="">All Status</option>
-                        <option value="joined" {{ request('status') === 'joined' ? 'selected' : '' }}>Attended</option>
-                        <option value="absent" {{ request('status') === 'absent' ? 'selected' : '' }}>Absent</option>
+        <div class="p-5 border-b bg-gray-50">
+            <h3 class="text-lg font-semibold text-gray-800 mb-4">Usage Log</h3>
+            
+            <form method="GET" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                <!-- Search -->
+                <div class="md:col-span-4">
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Search</label>
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Topic or Meeting ID" 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-red-500 focus:border-red-500">
+                </div>
+
+                <!-- Method/Type -->
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Type</label>
+                    <select name="type" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-red-500 focus:border-red-500">
+                        <option value="all">All</option>
+                        <option value="live" {{ request('type') == 'live' ? 'selected' : '' }}>Live Class</option>
+                        <option value="recording" {{ request('type') == 'recording' ? 'selected' : '' }}>Recording</option>
                     </select>
-                    
-                    <input type="month" name="month" value="{{ request('month') }}" 
-                           class="px-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-red-500">
-                    
-                    <button type="submit" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition text-sm font-medium">
-                        <i class="fas fa-filter mr-1"></i> Filter
+                </div>
+
+                <!-- From Date -->
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">From</label>
+                    <input type="date" name="from_date" value="{{ request('from_date') }}" 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-red-500 focus:border-red-500">
+                </div>
+
+                <!-- To Date -->
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">To</label>
+                    <input type="date" name="to_date" value="{{ request('to_date') }}" 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-red-500 focus:border-red-500">
+                </div>
+
+                <!-- Buttons -->
+                <div class="md:col-span-2 flex gap-2">
+                    <button type="submit" class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 transition">
+                        Filter
                     </button>
-                    
-                    @if(request()->hasAny(['status', 'month']))
-                        <a href="{{ route('user.attendance.index') }}" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition text-sm font-medium">
-                            <i class="fas fa-times mr-1"></i> Clear
-                        </a>
-                    @endif
-                </form>
-            </div>
+                    <a href="{{ route('user.attendance.index') }}" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition text-center">
+                        Reset
+                    </a>
+                </div>
+            </form>
         </div>
 
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Meeting</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & Time</th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Duration</th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Activity</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Details</th>
+                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Deduction</th>
+                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Balance After</th>
                     </tr>
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
-                    @forelse($attendances as $attendance)
+                    @forelse($redemptions as $redemption)
+                        @php
+                            $meta = $redemption->meta ?? [];
+                            $topic = 'N/A';
+                            $meetingId = null;
+                            $actualTime = $redemption->created_at;
+                            
+                            if (!empty($meta['zoom_meeting_id'])) {
+                                $zm = \App\Models\ZoomMeeting::find($meta['zoom_meeting_id']);
+                                if ($zm) {
+                                    $topic = $zm->topic;
+                                    $meetingId = $zm->meeting_id;
+                                    $actualTime = $zm->start_time; // Use original class time
+                                }
+                            } elseif (!empty($meta['meeting_topic'])) {
+                                $topic = $meta['meeting_topic'];
+                            }
+                        @endphp
                         <tr class="hover:bg-gray-50 transition">
-                            <td class="px-6 py-4">
-                                <div class="flex items-center space-x-3">
-                                    <div class="flex-shrink-0 w-10 h-10 rounded-lg {{ $attendance->status === 'joined' ? 'bg-green-100' : 'bg-gray-100' }} flex items-center justify-center">
-                                        <i class="fas {{ $attendance->status === 'joined' ? 'fa-check text-green-600' : 'fa-times text-gray-400' }}"></i>
-                                    </div>
-                                    <div>
-                                        <p class="font-medium text-gray-900">{{ $attendance->meeting->topic }}</p>
-                                        <p class="text-xs text-gray-500">ID: {{ $attendance->meeting->meeting_id }}</p>
-                                    </div>
-                                </div>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                                {{ \Carbon\Carbon::parse($actualTime)->timezone('Asia/Kolkata')->format('M d, Y h:i A') }}
                             </td>
-                            <td class="px-6 py-4">
-                                <p class="text-sm text-gray-900">
-                                    {{ $attendance->join_time ? $attendance->join_time->format('M d, Y') : 'N/A' }}
-                                </p>
-                                <p class="text-xs text-gray-500">
-                                    {{ $attendance->join_time ? $attendance->join_time->format('h:i A') : '' }}
-                                </p>
-                            </td>
-                            <td class="px-6 py-4 text-center">
-                                @if($attendance->duration)
-                                    <span class="text-sm text-gray-900">{{ $attendance->duration }} min</span>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                @if($redemption->source === 'zoom_attendance')
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                        <i class="fas fa-video mr-1.5"></i> Live Class
+                                    </span>
+                                @elseif($redemption->source === 'recording_access')
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                        <i class="fas fa-play-circle mr-1.5"></i> Recording
+                                    </span>
                                 @else
-                                    <span class="text-sm text-gray-400">-</span>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                        {{ ucfirst(str_replace('_', ' ', $redemption->source)) }}
+                                    </span>
                                 @endif
                             </td>
-                            <td class="px-6 py-4 text-center">
-                                <span class="inline-flex px-3 py-1 text-xs font-medium rounded-full {{ $attendance->status === 'joined' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600' }}">
-                                    {{ ucfirst($attendance->status) }}
-                                </span>
+                            <td class="px-6 py-4 text-sm text-gray-900">
+                                <div class="flex flex-col">
+                                    <span class="font-medium">@if(config('app.demo_mode')) Yoga Session #{{ $redemption->id }} @else {{ $topic }} @endif</span>
+                                    @if($meetingId)
+                                        <span class="text-xs text-gray-500">ID: @if(config('app.demo_mode')) *** @else {{ $meetingId }} @endif</span>
+                                    @endif
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                                <span class="text-red-600 font-bold">-{{ $redemption->sessions_used }}</span>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-center text-sm text-gray-500">
+                                {{ $redemption->remaining_after ?? '-' }}
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="px-6 py-12 text-center">
-                                <i class="fas fa-clipboard-list text-gray-300 text-5xl mb-4"></i>
-                                <p class="text-gray-500 font-medium">No attendance records found</p>
-                                <p class="text-sm text-gray-400 mt-2">Your attendance will appear here after joining meetings</p>
+                            <td colspan="5" class="px-6 py-12 text-center text-gray-500">
+                                <i class="fas fa-history text-gray-300 text-4xl mb-3"></i>
+                                <p>No usage history found.</p>
                             </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-
-        @if($attendances->hasPages())
+        
+        @if($redemptions->hasPages())
             <div class="px-6 py-4 border-t">
-                {{ $attendances->links() }}
+                {{ $redemptions->links() }}
             </div>
         @endif
     </div>

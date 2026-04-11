@@ -25,7 +25,7 @@ class ActivateQueuedSubscriptions extends Command
         $processed = 0;
 
         Subscription::query()
-            ->active()
+            ->where('status', Subscription::STATUS_ACTIVE)
             ->where(function ($query) {
                 $query->where('remaining_sessions', '<=', 0)
                     ->orWhere(function ($q) {

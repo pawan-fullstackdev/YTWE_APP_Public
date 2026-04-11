@@ -27,6 +27,20 @@ class SubscriptionUsageService
      */
     public function consumeSessions(User $user, int $count = 1, array $meta = []): ?Subscription
     {
+        // Skip deduction for admin users
+        if ($user->isAdmin()) {
+            \Log::info('Admin session access - no deduction', [
+                'user_id' => $user->id,
+                'user_email' => $user->email,
+                'user_name' => $user->name,
+                'source' => $meta['source'] ?? 'unknown',
+                'meta' => $meta,
+            ]);
+            
+            // Return null to indicate no subscription was used
+            return null;
+        }
+
         if ($count <= 0) {
             return null;
         }
@@ -62,6 +76,7 @@ class SubscriptionUsageService
                 'subscription_id' => $subscription->id,
                 'user_id'         => $user->id,
                 'sessions_used'   => $toConsume,
+                'remaining_after' => $subscription->remaining_sessions,
                 'redeemed_at'     => Carbon::now(),
                 'source'          => $meta['source'] ?? null,
                 'meta'            => $meta,

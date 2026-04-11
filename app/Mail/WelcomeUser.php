@@ -32,7 +32,7 @@ class WelcomeUser extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Welcome to Yoga Time with Prachi - Verify Your Email',
+            subject: 'Welcome to ' . config('app.name') . ' - Verify Your Email',
         );
     }
 

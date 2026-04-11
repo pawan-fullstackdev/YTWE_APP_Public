@@ -3,7 +3,7 @@
 
 <p>Hi Admin,</p>
 
-<p>A subscription has just been purchased in the Yoga Time portal:</p>
+<p>A subscription has just been purchased in the {{ config('app.name') }} portal:</p>
 
 <ul>
     <li><strong>User:</strong> {{ $user?->name }} ({{ $user?->email }})</li>
@@ -14,4 +14,4 @@
 
 <p>You can review this subscription from the admin Subscriptions section.</p>
 
-<p>— Yoga Time System</p>
+<p>— {{ config('app.name') }} System</p>

@@ -7,40 +7,19 @@
     <div class="mb-8 flex justify-between items-center">
         <div>
             <h1 class="text-3xl font-bold text-gray-800">Subscriptions</h1>
-            <p class="text-gray-600 mt-1">Manage platform subscriptions, plans, and user allocations</p>
+            <p class="text-gray-600 mt-1">Manage user subscriptions, plans, and validity</p>
         </div>
-
         <div class="flex space-x-4">
-            <!-- Download CSV (optional) -->
-            <a href="{{ route('admin.subscriptions.export') ?? '#' }}"
+            <!-- Export Button -->
+            @if(Route::has('admin.subscriptions.export'))
+            <a href="{{ route('admin.subscriptions.export', request()->query()) }}"
                class="bg-gray-600 hover:bg-gray-700 text-white px-6 py-3 rounded-lg shadow-md flex items-center space-x-2 transition">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2m-5-8l-3 3-3-3m3 3V4" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2m-5-8l-3 3-3-3m3 3V4" />
                 </svg>
-                <span>Download CSV</span>
+                <span>Export</span>
             </a>
-
-            <!-- Bulk Upload (keeps pattern; implement route if you want) -->
-            <form action="{{ route('admin.subscriptions.import') ?? '#' }}" method="POST" enctype="multipart/form-data" id="bulkUploadSubscriptionsForm">
-                @csrf
-                <label for="bulkSubscriptionsFile" class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg shadow-md flex items-center space-x-2 cursor-pointer transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                    </svg>
-                    <span>Bulk Upload</span>
-                    <input type="file" name="file" id="bulkSubscriptionsFile" accept=".csv" class="hidden" onchange="document.getElementById('bulkUploadSubscriptionsForm').submit();">
-                </label>
-            </form>
-
-            <!-- Add Subscription -->
-            <a href="{{ route('admin.subscriptions.create') }}"
-               class="bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-lg shadow-md flex items-center space-x-2 transition">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                </svg>
-                <span>Add Subscription</span>
-            </a>
+            @endif
         </div>
     </div>
 
@@ -56,287 +35,309 @@
         </div>
     @endif
 
-    <!-- Filter Cards with Instant Filter -->
-    <div x-data="{ filter: 'all', expiringDays: null }" class="mb-8">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            <!-- Total Subscriptions -->
-            <div @click="filter = 'all'; expiringDays = null"
-               :class="filter === 'all' ? 'ring-2 ring-red-500' : ''"
-               class="bg-white rounded-lg shadow-md p-6 border-l-4 border-red-500 hover:shadow-lg transition cursor-pointer">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-gray-500 text-sm font-medium">Total Subscriptions</p>
-                        <p class="text-3xl font-bold text-gray-800 mt-2">{{ $counts['total'] ?? 0 }}</p>
-                    </div>
-                    <div class="bg-red-100 rounded-full p-3">
-                        <svg class="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1z" />
-                        </svg>
-                    </div>
-                </div>
-            </div>
+    <!-- Filter cards & controls -->
+    <div class="space-y-6">
+        @php
+            $baseQuery = request()->except(['page', 'sort', 'direction']);
+            $isFiltered = request('plan_id') || request('status') || request('search') || request('expiring') || request('expiry_filter') || request('valid_from') || request('valid_until');
+            $highlightClasses = 'ring-2 ring-offset-2';
+        @endphp
 
-            <!-- Active Subscriptions -->
-            <div @click="filter = 'active'; expiringDays = null"
-               :class="filter === 'active' ? 'ring-2 ring-green-500' : ''"
-               class="bg-white rounded-lg shadow-md p-6 border-l-4 border-green-500 hover:shadow-lg transition cursor-pointer">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-gray-500 text-sm font-medium">Active</p>
-                        <p class="text-3xl font-bold text-gray-800 mt-2">{{ $counts['active'] ?? 0 }}</p>
-                    </div>
-                    <div class="bg-green-100 rounded-full p-3">
-                        <svg class="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                    </div>
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-4">
+            <a href="{{ route('admin.subscriptions.index') }}"
+               class="bg-white rounded-lg shadow-md p-6 border-l-4 border-red-500 hover:shadow-lg transition flex items-center justify-between {{ !$isFiltered ? $highlightClasses : '' }}">
+                <div>
+                    <p class="text-gray-500 text-sm font-medium">Total Subscriptions</p>
+                    <p class="text-3xl font-bold text-gray-800 mt-2">{{ $subscriptions->total() }}</p>
                 </div>
-            </div>
+                <div class="bg-red-100 rounded-full p-3">
+                    <svg class="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                    </svg>
+                </div>
+            </a>
 
-            <!-- Expiring Soon with Tabs -->
-            <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-orange-500 hover:shadow-lg transition"
-                 :class="filter === 'expiring' || filter === 'expired' ? 'ring-2 ring-orange-500' : ''">
-                <div class="flex items-center justify-between mb-3">
-                    <div>
-                        <p class="text-gray-500 text-sm font-medium">Expiring Soon</p>
-                        <p class="text-3xl font-bold text-gray-800 mt-2">{{ $counts['expiring'] ?? 0 }}</p>
-                    </div>
-                    <div class="bg-orange-100 rounded-full p-3">
-                        <svg class="w-8 h-8 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                    </div>
+            <a href="{{ route('admin.subscriptions.index', ['status' => 'active']) }}"
+               class="bg-white rounded-lg shadow-md p-6 border-l-4 border-green-500 hover:shadow-lg transition flex items-center justify-between {{ request('status') === 'active' ? $highlightClasses : '' }}">
+                <div>
+                    <p class="text-gray-500 text-sm font-medium">Active</p>
+                    <p class="text-3xl font-bold text-gray-800 mt-2">{{ \App\Models\Subscription::where('status', 'active')->count() }}</p>
                 </div>
-                <div class="flex gap-2">
-                    <button @click="filter = 'expiring'; expiringDays = 7" 
-                       :class="filter === 'expiring' && expiringDays === 7 ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
-                       class="flex-1 text-center px-2 py-1 text-xs font-medium rounded transition">
-                        7 days
-                    </button>
-                    <button @click="filter = 'expiring'; expiringDays = 15" 
-                       :class="filter === 'expiring' && expiringDays === 15 ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
-                       class="flex-1 text-center px-2 py-1 text-xs font-medium rounded transition">
-                        15 days
-                    </button>
-                    <button @click="filter = 'expiring'; expiringDays = 30" 
-                       :class="filter === 'expiring' && expiringDays === 30 ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
-                       class="flex-1 text-center px-2 py-1 text-xs font-medium rounded transition">
-                        30 days
-                    </button>
-                    <button @click="filter = 'expired'; expiringDays = null" 
-                       :class="filter === 'expired' ? 'bg-gray-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
-                       class="flex-1 text-center px-2 py-1 text-xs font-medium rounded transition">
-                        Expired
-                    </button>
+                <div class="bg-green-100 rounded-full p-3">
+                    <svg class="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
                 </div>
-            </div>
+            </a>
+
+            <a href="{{ route('admin.subscriptions.index', ['expiring' => 7]) }}"
+               class="bg-white rounded-lg shadow-md p-6 border-l-4 border-orange-500 hover:shadow-lg transition flex items-center justify-between {{ request('expiring') == '7' ? $highlightClasses : '' }}">
+                <div>
+                    <p class="text-gray-500 text-sm font-medium">Expiring Soon (7 days)</p>
+                    <p class="text-3xl font-bold text-gray-800 mt-2">{{ \App\Models\Subscription::where('status', 'active')->whereDate('valid_until', '<=', now()->addDays(7))->whereDate('valid_until', '>=', now())->count() }}</p>
+                </div>
+                <div class="bg-orange-100 rounded-full p-3">
+                    <svg class="w-8 h-8 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+            </a>
+
+            <a href="{{ route('admin.subscriptions.index', ['status' => 'expired']) }}"
+               class="bg-white rounded-lg shadow-md p-6 border-l-4 border-gray-500 hover:shadow-lg transition flex items-center justify-between {{ request('status') === 'expired' ? $highlightClasses : '' }}">
+                <div>
+                    <p class="text-gray-500 text-sm font-medium">Expired</p>
+                    <p class="text-3xl font-bold text-gray-800 mt-2">{{ \App\Models\Subscription::where('status', 'expired')->count() }}</p>
+                </div>
+                <div class="bg-gray-100 rounded-full p-3">
+                    <svg class="w-8 h-8 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+            </a>
         </div>
 
-    <!-- Search -->
-    <form method="GET" class="mb-6 flex space-x-3">
-        <input type="text" name="search" value="{{ $search ?? request('search') ?? '' }}"
-               placeholder="Search by user name or email..."
-               class="flex-1 border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-red-500 focus:outline-none">
-        <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg shadow-md">Search</button>
-        @if(!empty($search) || request()->has('search'))
-            <a href="{{ route('admin.subscriptions.index') }}" class="bg-gray-200 text-gray-700 px-5 py-2 rounded-lg hover:bg-gray-300 shadow">Clear</a>
-        @endif
-    </form>
+        <!-- Search & Filters -->
+        <form method="GET" class="grid gap-3 md:grid-cols-7">
+            <!-- Preserve sort -->
+            @if(request('sort'))
+                <input type="hidden" name="sort" value="{{ request('sort') }}">
+                <input type="hidden" name="direction" value="{{ request('direction') }}">
+            @endif
 
-    <!-- Subscriptions Table -->
-    <div class="bg-white shadow-md rounded-lg overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">User</th>
-                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Plan</th>
-                        <th class="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Start</th>
-                        <th class="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">End</th>
-                        <th class="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Sessions</th>
-                        <th class="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
-                        <th class="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
-                    </tr>
-                </thead>
-                <tbody class="bg-white divide-y divide-gray-200">
-                    @forelse($subscriptions as $subscription)
-                        @php
-                            $isActive = $subscription->status === 'active' && $subscription->valid_until >= now() && $subscription->remaining_sessions > 0;
-                            $isExpired = $subscription->status === 'expired' || $subscription->valid_until < now();
-                            $daysUntilExpiry = $subscription->valid_until ? now()->diffInDays($subscription->valid_until, false) : -999;
-                            $isExpiring7 = $isActive && $daysUntilExpiry >= 0 && $daysUntilExpiry <= 7;
-                            $isExpiring15 = $isActive && $daysUntilExpiry >= 0 && $daysUntilExpiry <= 15;
-                            $isExpiring30 = $isActive && $daysUntilExpiry >= 0 && $daysUntilExpiry <= 30;
-                        @endphp
-                        <tr class="hover:bg-gray-50 transition duration-150"
-                            x-show="filter === 'all' || 
-                                    (filter === 'active' && {{ $isActive ? 'true' : 'false' }}) || 
-                                    (filter === 'expired' && {{ $isExpired ? 'true' : 'false' }}) || 
-                                    (filter === 'expiring' && expiringDays === 7 && {{ $isExpiring7 ? 'true' : 'false' }}) || 
-                                    (filter === 'expiring' && expiringDays === 15 && {{ $isExpiring15 ? 'true' : 'false' }}) || 
-                                    (filter === 'expiring' && expiringDays === 30 && {{ $isExpiring30 ? 'true' : 'false' }})">
-                            <td class="px-6 py-4">
-                                <div class="flex items-center">
-                                    <div class="flex-shrink-0 h-10 w-10 bg-red-100 rounded-full flex items-center justify-center">
-                                        <span class="text-red-600 font-bold text-lg">{{ strtoupper(substr(optional($subscription->user)->name ?? '—', 0, 1)) }}</span>
-                                    </div>
-                                    <div class="ml-4">
-                                        <div class="text-sm font-semibold text-gray-900">{{ optional($subscription->user)->name ?? '—' }}</div>
-                                        <div class="text-xs text-gray-500">ID: {{ $subscription->user_id ?? '—' }}</div>
-                                    </div>
-                                </div>
-                            </td>
+            <div class="md:col-span-2">
+                <label for="search" class="sr-only">Search</label>
+                <input type="text" id="search" name="search" value="{{ request('search') }}"
+                       placeholder="Search by name or email..."
+                       class="w-full rounded-lg border border-gray-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-red-500">
+            </div>
+            <div>
+                <label for="plan_id" class="sr-only">Plan</label>
+                <select id="plan_id" name="plan_id"
+                        class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500">
+                    <option value="">All Plans</option>
+                    @foreach(\App\Models\Plan::all() as $plan)
+                        <option value="{{ $plan->id }}" {{ request('plan_id') == $plan->id ? 'selected' : '' }}>{{ $plan->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="status" class="sr-only">Status</label>
+                <select id="status" name="status"
+                        class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500">
+                    <option value="">All Statuses</option>
+                    <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Active</option>
+                    <option value="expired" {{ request('status') === 'expired' ? 'selected' : '' }}>Expired</option>
+                    <option value="cancelled" {{ request('status') === 'cancelled' ? 'selected' : '' }}>Cancelled</option>
+                    <option value="suspended" {{ request('status') === 'suspended' ? 'selected' : '' }}>Suspended</option>
+                </select>
+            </div>
+            <div>
+                <label for="expiry_filter" class="sr-only">Expiration</label>
+                <select id="expiry_filter" name="expiry_filter"
+                        class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500">
+                    <option value="">All Expiration</option>
+                    <optgroup label="Expiring Soon">
+                        <option value="today" {{ request('expiry_filter') === 'today' ? 'selected' : '' }}>Expiring Today</option>
+                        <option value="2days" {{ request('expiry_filter') === '2days' ? 'selected' : '' }}>Expiring in 2 Days</option>
+                        <option value="week" {{ request('expiry_filter') === 'week' ? 'selected' : '' }}>Expiring This Week</option>
+                        <option value="month" {{ request('expiry_filter') === 'month' ? 'selected' : '' }}>Expiring This Month</option>
+                    </optgroup>
+                    <optgroup label="Already Expired">
+                        <option value="expired" {{ request('expiry_filter') === 'expired' ? 'selected' : '' }}>Expired (All)</option>
+                        <option value="expired_5days" {{ request('expiry_filter') === 'expired_5days' ? 'selected' : '' }}>Expired 5 Days Ago</option>
+                        <option value="expired_week" {{ request('expiry_filter') === 'expired_week' ? 'selected' : '' }}>Expired Week Ago</option>
+                    </optgroup>
+                </select>
+            </div>
+            <div>
+                <label for="per_page" class="sr-only">Per Page</label>
+                <select id="per_page" name="per_page"
+                        class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500"
+                        onchange="this.form.submit()">
+                    <option value="10" {{ request('per_page', 10) == 10 ? 'selected' : '' }}>10 per page</option>
+                    <option value="25" {{ request('per_page') == 25 ? 'selected' : '' }}>25 per page</option>
+                    <option value="50" {{ request('per_page') == 50 ? 'selected' : '' }}>50 per page</option>
+                    <option value="100" {{ request('per_page') == 100 ? 'selected' : '' }}>100 per page</option>
+                </select>
+            </div>
+            <div class="flex items-stretch gap-2">
+                <button type="submit" class="flex-1 rounded-lg bg-red-600 px-5 py-2 text-white shadow-md transition hover:bg-red-700">Apply</button>
+                @if($isFiltered)
+                    <a href="{{ route('admin.subscriptions.index') }}"
+                       class="rounded-lg bg-gray-200 px-4 py-2 text-center text-sm text-gray-700 shadow transition hover:bg-gray-300">Clear</a>
+                @endif
+            </div>
+        </form>
 
-                            <td class="px-6 py-4 text-sm text-gray-700">
-                                {{ optional($subscription->plan)->name ?? '—' }}
-                            </td>
-
-                            <td class="px-6 py-4 text-center text-sm text-gray-700">
-                                {{ optional($subscription->created_at)->format('M d, Y') ?? '—' }}
-                            </td>
-
-                            <td class="px-6 py-4 text-center text-sm text-gray-700">
-                                {{ optional($subscription->valid_until)->format('M d, Y') ?? '—' }}
-                            </td>
-
-                            <td class="px-6 py-4 text-center text-sm text-gray-700">
-                                {{ $subscription->remaining_sessions ?? 0 }} / {{ optional($subscription->plan)->sessions ?? '—' }}
-                            </td>
-
-                            <td class="px-6 py-4 text-center">
-                                @php $status = $subscription->status ?? 'inactive'; @endphp
-                                <span class="px-3 py-1 text-xs font-semibold rounded-full {{ $status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600' }}">
-                                    {{ ucfirst($status) }}
-                                </span>
-                            </td>
-
-                            <td class="px-6 py-4 text-center space-x-3">
-                                <a href="{{ route('admin.subscriptions.show', $subscription) }}" title="View" class="text-blue-600 hover:text-blue-900">
-                                    <svg class="w-5 h-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7s-8.268-2.943-9.542-7z" />
-                                    </svg>
-                                </a>
-                                <a href="{{ route('admin.subscriptions.edit', $subscription) }}" title="Edit" class="text-orange-600 hover:text-orange-900">
-                                    <svg class="w-5 h-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                    </svg>
-                                </a>
-                                <form action="{{ route('admin.subscriptions.destroy', $subscription) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete this subscription?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="text-red-600 hover:text-red-900">
-                                        <svg class="w-5 h-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                        </svg>
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                    @empty
+        <!-- Subscriptions Table -->
+        <div class="overflow-hidden rounded-lg bg-white shadow-md">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
                         <tr>
-                            <td colspan="7" class="px-6 py-12 text-center text-gray-500">
-                                <svg class="mx-auto h-12 w-12 text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                </svg>
-                                <h3 class="text-sm font-medium text-gray-900">No subscriptions found</h3>
-                                <p class="text-sm text-gray-500 mt-1">Add subscriptions or upload in bulk to get started.</p>
-                            </td>
+                            @php
+                                $sortColumn = request('sort', 'created_at');
+                                $sortDirection = request('direction', 'desc');
+                                $nextDirection = $sortDirection === 'asc' ? 'desc' : 'asc';
+                            @endphp
+                            <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                <a href="{{ request()->fullUrlWithQuery(['sort' => 'user_name', 'direction' => $sortColumn === 'user_name' ? $nextDirection : 'asc']) }}" class="flex items-center gap-1 hover:text-red-600">
+                                    User
+                                    @if($sortColumn === 'user_name')
+                                        <span class="text-red-600">{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>
+                                    @else
+                                        <span class="text-gray-400">↕</span>
+                                    @endif
+                                </a>
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                <a href="{{ request()->fullUrlWithQuery(['sort' => 'plan_name', 'direction' => $sortColumn === 'plan_name' ? $nextDirection : 'asc']) }}" class="flex items-center gap-1 hover:text-red-600">
+                                    Plan
+                                    @if($sortColumn === 'plan_name')
+                                        <span class="text-red-600">{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>
+                                    @else
+                                        <span class="text-gray-400">↕</span>
+                                    @endif
+                                </a>
+                            </th>
+                            <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                <a href="{{ request()->fullUrlWithQuery(['sort' => 'created_at', 'direction' => $sortColumn === 'created_at' ? $nextDirection : 'desc']) }}" class="flex items-center justify-center gap-1 hover:text-red-600">
+                                    Start Date
+                                    @if($sortColumn === 'created_at')
+                                        <span class="text-red-600">{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>
+                                    @else
+                                        <span class="text-gray-400">↕</span>
+                                    @endif
+                                </a>
+                            </th>
+                            <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                <a href="{{ request()->fullUrlWithQuery(['sort' => 'valid_until', 'direction' => $sortColumn === 'valid_until' ? $nextDirection : 'asc']) }}" class="flex items-center justify-center gap-1 hover:text-red-600">
+                                    Valid Until
+                                    @if($sortColumn === 'valid_until')
+                                        <span class="text-red-600">{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>
+                                    @else
+                                        <span class="text-gray-400">↕</span>
+                                    @endif
+                                </a>
+                            </th>
+                            <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                <a href="{{ request()->fullUrlWithQuery(['sort' => 'remaining_sessions', 'direction' => $sortColumn === 'remaining_sessions' ? $nextDirection : 'desc']) }}" class="flex items-center justify-center gap-1 hover:text-red-600">
+                                    Sessions
+                                    @if($sortColumn === 'remaining_sessions')
+                                        <span class="text-red-600">{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>
+                                    @else
+                                        <span class="text-gray-400">↕</span>
+                                    @endif
+                                </a>
+                            </th>
+                            <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">
+                                <a href="{{ request()->fullUrlWithQuery(['sort' => 'status', 'direction' => $sortColumn === 'status' ? $nextDirection : 'asc']) }}" class="flex items-center justify-center gap-1 hover:text-red-600">
+                                    Status
+                                    @if($sortColumn === 'status')
+                                        <span class="text-red-600">{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>
+                                    @else
+                                        <span class="text-gray-400">↕</span>
+                                    @endif
+                                </a>
+                            </th>
+                            <th class="px-6 py-3 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">Actions</th>
                         </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 bg-white">
+                        @forelse($subscriptions as $subscription)
+                            <tr class="transition duration-150 hover:bg-gray-50">
+                                <td class="px-6 py-4">
+                                    <div class="flex items-center">
+                                        <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-red-100">
+                                            <span class="text-lg font-bold text-red-600">{{ strtoupper(substr($subscription->user->name ?? 'U', 0, 1)) }}</span>
+                                        </div>
+                                        <div class="ml-4">
+                                            <div class="text-sm font-semibold text-gray-900">{{ optional($subscription->user)->name ?? 'User' }}</div>
+                                            <div class="text-xs text-gray-500">{{ optional($subscription->user)->email ?? 'N/A' }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4">
+                                    <span class="rounded-full px-3 py-1 text-xs font-semibold 
+                                        {{ match($subscription->plan_id) {
+                                            1 => 'bg-green-100 text-green-700',
+                                            2 => 'bg-blue-100 text-blue-700',
+                                            3 => 'bg-purple-100 text-purple-700',
+                                            default => 'bg-gray-100 text-gray-700'
+                                        } }}">
+                                        {{ optional($subscription->plan)->name ?? 'Plan' }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 text-center text-sm text-gray-600">
+                                    {{ $subscription->created_at ? $subscription->created_at->format('M d, Y') : '-' }}
+                                </td>
+                                <td class="px-6 py-4 text-center text-sm text-gray-600">
+                                    {{ $subscription->valid_until ? \Carbon\Carbon::parse($subscription->valid_until)->format('M d, Y') : '-' }}
+                                    @if($subscription->status === 'active' && $subscription->valid_until && \Carbon\Carbon::parse($subscription->valid_until)->lte(now()->addDays(7)) && \Carbon\Carbon::parse($subscription->valid_until)->gte(now()))
+                                        <span class="ml-1 text-xs text-orange-600">(soon)</span>
+                                    @endif
+                                </td>
+                                <td class="px-6 py-4 text-center text-sm font-medium text-gray-800">
+                                    {{ $subscription->remaining_sessions ?? 0 }}
+                                </td>
+                                <td class="px-6 py-4 text-center">
+                                    <span class="rounded-full px-3 py-1 text-xs font-semibold 
+                                        {{ $subscription->status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600' }}">
+                                        {{ ucfirst($subscription->status ?? 'Active') }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 text-center">
+                                    <div class="flex items-center justify-center gap-3">
+                                        @if(Route::has('admin.subscriptions.show'))
+                                        <a href="{{ route('admin.subscriptions.show', $subscription) }}" title="View" class="text-blue-600 transition hover:text-blue-900">
+                                            <svg class="inline h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7s-8.268-2.943-9.542-7z" />
+                                            </svg>
+                                        </a>
+                                        @endif
+                                        <a href="{{ route('admin.subscriptions.edit', $subscription) }}" title="Edit" class="text-orange-600 transition hover:text-orange-900">
+                                            <svg class="inline h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                            </svg>
+                                        </a>
+                                        @if(Route::has('admin.subscriptions.destroy'))
+                                        <form action="{{ route('admin.subscriptions.destroy', $subscription) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete this subscription?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" title="Delete" class="text-red-600 transition hover:text-red-900">
+                                                <svg class="inline h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                </svg>
+                                            </button>
+                                        </form>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="px-6 py-12 text-center text-gray-500">
+                                    <svg class="mx-auto mb-3 h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                                    </svg>
+                                    <h3 class="text-sm font-medium text-gray-900">No subscriptions found</h3>
+                                    <p class="mt-1 text-sm text-gray-500">Try adjusting your filters.</p>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
-    </div>
     </div>
 
     @if($subscriptions->hasPages())
         <div class="mt-6">
-            {{ $subscriptions->links() }}
+            {{ $subscriptions->appends(request()->query())->links() }}
         </div>
     @endif
-
-    <!-- Validity Extension Requests -->
-    <div class="mt-10 bg-white shadow-md rounded-lg overflow-hidden">
-        <div class="px-6 py-4 border-b bg-gradient-to-r from-orange-50 to-white flex items-center justify-between">
-            <div>
-                <h2 class="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                    <i class="fas fa-calendar-plus text-orange-600"></i>
-                    Validity Extension Requests
-                </h2>
-                <p class="text-xs text-gray-500 mt-1">Review recently requested validity extensions.</p>
-            </div>
-        </div>
-
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">User</th>
-                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Days Requested</th>
-                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Plan</th>
-                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Requested At</th>
-                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Processed At</th>
-                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Processed By</th>
-                        <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Admin Notes</th>
-                        <th class="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
-                    </tr>
-                </thead>
-                <tbody class="bg-white divide-y divide-gray-200">
-                    @forelse($customTopUpRequests as $request)
-                        @php
-                            $statusBadge = match($request->status) {
-                                'approved' => 'bg-green-100 text-green-700',
-                                'rejected' => 'bg-red-100 text-red-700',
-                                default => 'bg-yellow-100 text-yellow-700',
-                            };
-                        @endphp
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-6 py-4 text-sm text-gray-800">
-                                <div class="font-semibold">{{ optional($request->user)->name ?? '—' }}</div>
-                                <div class="text-xs text-gray-500">{{ optional($request->user)->email ?? '—' }}</div>
-                            </td>
-                            <td class="px-6 py-4 text-sm text-gray-800">
-                                <span class="font-semibold">{{ $request->custom_days }} days</span>
-                            </td>
-                            <td class="px-6 py-4 text-sm text-gray-800">
-                                <div class="font-medium">{{ optional(optional($request->subscription)->plan)->name ?? '—' }}</div>
-                                <div class="text-xs text-gray-500">Expires: {{ optional(optional($request->subscription)->valid_until)->format('d M Y') ?? '—' }}</div>
-                            </td>
-                            <td class="px-6 py-4 text-sm text-gray-800">{{ optional($request->requested_at)->format('d M Y, h:i A') ?? '—' }}</td>
-                            <td class="px-6 py-4 text-sm text-gray-800">{{ optional($request->processed_at)->format('d M Y, h:i A') ?? '—' }}</td>
-                            <td class="px-6 py-4 text-sm text-gray-800">{{ optional($request->processedBy)->name ?? '—' }}</td>
-                            <td class="px-6 py-4 text-sm text-gray-800 max-w-xs">{{ $request->admin_notes ?? '—' }}</td>
-                            <td class="px-6 py-4 text-center">
-                                <span class="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold rounded-full {{ $statusBadge }}">
-                                    @if($request->status === 'approved')
-                                        <i class="fas fa-check-circle"></i>
-                                    @elseif($request->status === 'rejected')
-                                        <i class="fas fa-times-circle"></i>
-                                    @else
-                                        <i class="fas fa-clock"></i>
-                                    @endif
-                                    {{ ucfirst($request->status) }}
-                                </span>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="8" class="px-6 py-12 text-center text-gray-500">
-                                <i class="fas fa-clipboard-list text-3xl text-gray-300 mb-3"></i>
-                                <p>No validity extension requests found.</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        @if($customTopUpRequests->hasPages())
-            <div class="px-6 py-4 border-t">
-                {{ $customTopUpRequests->appends(request()->except('topups_page'))->links('pagination::tailwind') }}
-            </div>
-        @endif
-    </div>
 </div>
 @endsection

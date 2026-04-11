@@ -62,11 +62,36 @@
                         class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-red-500 focus:border-red-500 transition">
                 </div>
 
-                <!-- Email -->
+                <!-- Email & Verification -->
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Email Address <span class="text-red-500">*</span></label>
                     <input type="email" name="email" value="{{ old('email', $user->email) }}" required
                         class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-red-500 focus:border-red-500 transition">
+                    
+                    <div class="mt-3 flex items-center">
+                        @if($user->email_verified_at)
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                                </svg>
+                                Verified on {{ $user->email_verified_at->format('M d, Y') }}
+                            </span>
+                        @else
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 mr-4">
+                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                                </svg>
+                                Not Verified
+                            </span>
+                            <div class="flex items-center">
+                                <input type="checkbox" name="mark_email_verified" id="mark_email_verified" value="1" 
+                                    class="h-4 w-4 text-red-600 focus:ring-red-500 border-gray-300 rounded">
+                                <label for="mark_email_verified" class="ml-2 block text-sm text-gray-900 font-medium">
+                                    Mark as Verified
+                                </label>
+                            </div>
+                        @endif
+                    </div>
                 </div>
 
                 <!-- Phone -->
@@ -92,20 +117,6 @@
                     <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
                     <input type="password" name="password" placeholder="Leave blank to keep current password"
                         class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-red-500 focus:border-red-500 transition">
-                </div>
-
-                <!-- Assign Plan -->
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Assign Plan (Optional)</label>
-                    <select name="plan_id" 
-                        class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-red-500 focus:border-red-500 transition">
-                        <option value="">-- Select Plan --</option>
-                        @foreach($plans as $plan)
-                            <option value="{{ $plan->id }}" {{ optional($user->subscription)->plan_id == $plan->id ? 'selected' : '' }}>
-                                {{ $plan->name }} ({{ $plan->sessions }} sessions)
-                            </option>
-                        @endforeach
-                    </select>
                 </div>
 
                 <!-- Actions -->

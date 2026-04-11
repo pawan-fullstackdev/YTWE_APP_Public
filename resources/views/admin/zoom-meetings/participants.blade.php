@@ -160,13 +160,31 @@
 
 @push('scripts')
 <script>
+let participantsPollInterval;
+
 function showParticipants(meetingId, meetingTopic, isUpcoming) {
     const label = isUpcoming ? 'Invited' : 'Attended';
     document.getElementById('modalTitle').textContent = meetingTopic + ' - ' + label;
     document.getElementById('participantsModal').classList.remove('hidden');
+    
+    // Initial loading state
     document.getElementById('participantsList').innerHTML = '<div class="text-center py-4"><svg class="animate-spin h-8 w-8 mx-auto text-red-600" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg><p class="mt-2 text-gray-600">Loading participants...</p></div>';
     
-    // Fetch participants
+    // Clear any existing poll
+    if (participantsPollInterval) clearInterval(participantsPollInterval);
+
+    // Initial fetch
+    fetchParticipants(meetingId);
+
+    // Poll every 5 seconds if upcoming (for real-time invite status)
+    if (isUpcoming) {
+        participantsPollInterval = setInterval(() => {
+            fetchParticipants(meetingId, true); // true = silent update (no loading spinner)
+        }, 5000);
+    }
+}
+
+function fetchParticipants(meetingId, silent = false) {
     fetch(`{{ url('/admin/zoom-meetings-get-participants') }}/${meetingId}`, {
         method: 'GET',
         headers: {
@@ -183,14 +201,19 @@ function showParticipants(meetingId, meetingTopic, isUpcoming) {
             return response.json();
         })
         .then(data => {
-            let html = '';
             if (data.participants && data.participants.length > 0) {
                 let html = '';
                 data.participants.forEach(participant => {
-                    const statusColor = participant.status === 'joined' ? 'bg-green-100 text-green-800' : 
-                                       participant.status === 'invited' ? 'bg-blue-100 text-blue-800' : 
-                                       'bg-gray-100 text-gray-800';
+                    // Status Badge Coloring logic
+                    let statusColor = 'bg-gray-100 text-gray-800'; // Default (unknown)
+                    if (participant.status === 'joined') statusColor = 'bg-green-100 text-green-800';
+                    else if (participant.status === 'invited') statusColor = 'bg-blue-100 text-blue-800';
+                    else if (participant.status === 'registered') statusColor = 'bg-yellow-100 text-yellow-800'; // Pending email
                     
+                    // Add label text fix for registered
+                    let statusLabel = participant.status.charAt(0).toUpperCase() + participant.status.slice(1);
+                    if (participant.status === 'registered') statusLabel = 'Pending Email';
+
                     html += `
                         <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
                             <div class="flex items-center space-x-3">
@@ -205,7 +228,7 @@ function showParticipants(meetingId, meetingTopic, isUpcoming) {
                                 </div>
                             </div>
                             <span class="px-2 py-1 text-xs font-medium rounded-full ${statusColor}">
-                                ${participant.status.charAt(0).toUpperCase() + participant.status.slice(1)}
+                                ${statusLabel}
                             </span>
                         </div>
                     `;
@@ -217,12 +240,18 @@ function showParticipants(meetingId, meetingTopic, isUpcoming) {
         })
         .catch(error => {
             console.error('Error:', error);
-            document.getElementById('participantsList').innerHTML = '<div class="text-center py-8 text-red-500">Error loading participants: ' + error.message + '</div>';
+            if (!silent) {
+                document.getElementById('participantsList').innerHTML = '<div class="text-center py-8 text-red-500">Error loading participants: ' + error.message + '</div>';
+            }
         });
 }
 
 function closeModal() {
     document.getElementById('participantsModal').classList.add('hidden');
+    if (participantsPollInterval) {
+        clearInterval(participantsPollInterval);
+        participantsPollInterval = null;
+    }
 }
 
 // Close modal when clicking outside

@@ -44,7 +44,9 @@
                         class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 transition">
                         <option value="">-- Choose User --</option>
                         @foreach($users as $user)
-                            <option value="{{ $user->id }}">{{ $user->name }} ({{ $user->email }})</option>
+                            <option value="{{ $user->id }}" {{ (request('user_id') == $user->id || old('user_id') == $user->id) ? 'selected' : '' }}>
+                                {{ $user->name }} ({{ $user->email }})
+                            </option>
                         @endforeach
                     </select>
                 </div>
@@ -66,26 +68,19 @@
                 <!-- Activation Mode -->
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Activation Mode</label>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <label class="p-4 border rounded-lg cursor-pointer flex items-start space-x-3 hover:border-red-500 transition">
                             <input type="radio" name="activation_mode" value="start_now" class="mt-1 text-red-600 focus:ring-red-500" checked>
                             <div>
-                                <p class="font-semibold text-gray-900">Start now (upgrade)</p>
-                                <p class="text-sm text-gray-600">Immediately activates this plan. Existing active plan will be marked as upgraded.</p>
+                                <p class="font-semibold text-gray-900">Upgrade Immediately</p>
+                                <p class="text-sm text-gray-600">Activates now. <strong>Remaining sessions & validity will be ADDED to the new plan.</strong></p>
                             </div>
                         </label>
                         <label class="p-4 border rounded-lg cursor-pointer flex items-start space-x-3 hover:border-red-500 transition">
                             <input type="radio" name="activation_mode" value="queue" class="mt-1 text-red-600 focus:ring-red-500">
                             <div>
                                 <p class="font-semibold text-gray-900">Queue after current</p>
-                                <p class="text-sm text-gray-600">Adds this plan as upcoming. It will auto-activate when the current plan ends.</p>
-                            </div>
-                        </label>
-                        <label class="p-4 border rounded-lg cursor-pointer flex items-start space-x-3 hover:border-red-500 transition">
-                            <input type="radio" name="activation_mode" value="upgrade" class="mt-1 text-red-600 focus:ring-red-500">
-                            <div>
-                                <p class="font-semibold text-gray-900">Force upgrade</p>
-                                <p class="text-sm text-gray-600">Immediately swaps to this plan without queuing. Use for manual upgrades.</p>
+                                <p class="text-sm text-gray-600">Adds as upcoming. Will auto-activate ONLY after the current plan expires.</p>
                             </div>
                         </label>
                     </div>
@@ -198,6 +193,11 @@ document.addEventListener('DOMContentLoaded', function() {
             })
             .catch(() => alert('{{ config('app.name') }} says:\nError fetching user subscription data.'));
     });
+
+    // Auto-trigger if user is already selected (e.g. from Assign Plan button)
+    if (userSelect.value) {
+        userSelect.dispatchEvent(new Event('change'));
+    }
 });
 
 </script>

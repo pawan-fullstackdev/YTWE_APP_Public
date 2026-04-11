@@ -1,18 +1,22 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ config('app.name', 'Yoga Time With Prachi') }} - Admin</title>
+    <title>{{ config('app.name', 'Yoga Studio') }} - Admin</title>
 
     <!-- ✅ Custom Favicon -->
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
     <link rel="apple-touch-icon" href="{{ asset('favicon.ico') }}">
     <meta name="theme-color" content="#e53e3e">
-    <meta name="application-name" content="Yoga Time With Prachi">
+    <meta name="application-name" content="{{ config('app.name') }}">
+    
+    <!-- Push Notifications -->
+    <meta name="vapid-public-key" content="{{ config('webpush.vapid.public_key') }}">
+    <script src="/js/push-notifications.js" defer></script>
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.bunny.net">
@@ -139,24 +143,12 @@
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
        <!-- ✅ Logo Section -->
-<div class="p-6 border-b border-red-700 flex-shrink-0 min-h-[120px] flex items-center justify-between">
+<div class="p-4 border-b border-red-700 flex-shrink-0 min-h-[90px] flex items-center justify-between">
     <a href="{{ route('dashboard') }}" class="flex items-center space-x-3 hover:opacity-90 transition">
-        @php
-            $logoPath = 'storage/YTWP-Logo.webp';
-        @endphp
-        @if (file_exists(public_path($logoPath)))
-            <img src="{{ asset($logoPath) }}" alt="Yoga Time With Prachi Logo"
-                 class="h-24 w-auto object-contain flex-shrink-0">
-        @else
-            <img src="https://yogatimewithprachi.com/wp-content/uploads/elementor/thumbs/YTWP-Logo-min-rb0jbqh3h209pmkh8jsuiijia0qxf6nhutedg08ti4.png"
-                 alt="Yoga Time With Prachi Logo"
-                 class="h-24 w-auto object-contain flex-shrink-0">
-        @endif
-
-        <div class="flex flex-col items-start leading-tight text-white">
-            <h2 class="text-lg font-bold">Yoga Time</h2>
-            <p class="text-xs text-red-200">With Prachi</p>
-        </div>
+        <img src="{{ asset('storage/YTWE-Logo.png') }}" 
+             alt="{{ config('app.name') }} Logo"
+             class="h-12 w-auto object-contain flex-shrink-0">
+        <h2 class="text-lg font-bold">{{ config('app.name') }}</h2>
     </a>
     
     <!-- Close button for mobile/tablet -->
@@ -566,6 +558,43 @@
                 list.prepend(item);
             }
         });
+</script>
+
+{{-- Auto-request Push Notification Permission on Page Load --}}
+<script>
+    (function() {
+        // Only run if push notifications are supported and not already asked
+        if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+            return;
+        }
+        
+        // Check if we've already asked (use localStorage to track)
+        const pushAsked = localStorage.getItem('push_notification_asked');
+        
+        // If not asked yet and permission is 'default' (not decided)
+        if (!pushAsked && Notification.permission === 'default') {
+            // Small delay to let page load properly
+            setTimeout(async function() {
+                try {
+                    // Show a friendly prompt first
+                    if (confirm('Would you like to receive notifications for class reminders and updates?')) {
+                        const permission = await Notification.requestPermission();
+                        
+                        if (permission === 'granted' && window.PushNotifications) {
+                            await PushNotifications.enable();
+                            console.log('Push notifications enabled successfully!');
+                        }
+                    }
+                    
+                    // Mark as asked regardless of choice
+                    localStorage.setItem('push_notification_asked', 'true');
+                } catch (error) {
+                    console.error('Push notification setup failed:', error);
+                    localStorage.setItem('push_notification_asked', 'true');
+                }
+            }, 2000); // 2 second delay after page load
+        }
+    })();
 </script>
 </body>
 </html>

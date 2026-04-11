@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🧘‍♀️ Yoga Time With Prachi (YTWP)
+# 🧘‍♀️ Yoga Studio
 
 ### Professional Yoga Class Management & Booking Platform
 
@@ -38,7 +38,7 @@
 
 ## 🎯 About The Project
 
-**Yoga Time With Prachi (YTWP)** is a full-featured yoga studio management platform designed to streamline class scheduling, student management, payment processing, and virtual meeting integration. Built with Laravel 10 and modern web technologies, it provides a seamless experience for both administrators and students.
+**Yoga Studio** is a full-featured yoga studio management platform designed to streamline class scheduling, student management, payment processing, and virtual meeting integration. Built with Laravel 10 and modern web technologies, it provides a seamless experience for both administrators and students.
 
 ### Key Highlights
 
@@ -238,7 +238,7 @@ Update your `.env` file with the following:
 
 ```env
 # Application
-APP_NAME="Yoga Time With Prachi"
+APP_NAME="Yoga Studio"
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://your-domain.com

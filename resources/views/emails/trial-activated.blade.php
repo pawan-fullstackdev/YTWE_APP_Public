@@ -98,7 +98,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <img src="{{ asset('storage/YTWP-Logo.webp') }}" alt="Yoga Time With Prachi Logo">
+            <img src="{{ asset('storage/YTWE-Logo.png') }}" alt="{{ config('app.name') }} Logo">
             <h1>Trial Activated</h1>
             <p style="margin: 5px 0 0 0; opacity: 0.9; font-size: 14px;">Your Wellness Journey Begins Here</p>
         </div>
@@ -107,7 +107,7 @@
             <p>Namaste {{ $userName }},</p>
             
             <div class="highlight-box">
-                <strong>Welcome to Yoga Time With Prachi</strong>
+                <strong>Welcome to {{ config('app.name') }}</strong>
                 <p style="margin: 10px 0 0 0;">Your trial plan has been successfully activated. We are honored to guide you on your path to better health, flexibility, and inner peace.</p>
             </div>
 
@@ -144,12 +144,12 @@
 
             <p style="margin-top: 30px;">
                 With Gratitude, 🙏<br>
-                <strong>Team Yoga Time With Prachi</strong>
+                <strong>Team {{ config('app.name') }}</strong>
             </p>
         </div>
         
         <div class="footer">
-            <p style="margin: 0 0 10px 0; color: #111827; font-weight: bold;">Yoga Time With Prachi</p>
+            <p style="margin: 0 0 10px 0; color: #111827; font-weight: bold;">{{ config('app.name') }}</p>
             <p style="margin: 0 0 15px 0;">Transform your body, mind, and spirit</p>
             
             <p style="margin: 15px 0;">

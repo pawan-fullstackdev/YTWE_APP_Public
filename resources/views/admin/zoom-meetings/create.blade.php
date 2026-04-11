@@ -91,7 +91,7 @@
                         </label>
                         <input type="datetime-local" name="start_time" id="start_time" 
                             value="{{ old('start_time') }}" 
-                            min="{{ now()->addMinutes(30)->format('Y-m-d\\TH:i') }}"
+                            min="{{ now()->addMinutes(2)->format('Y-m-d\\TH:i') }}"
                             class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition"
                             required>
                         <p class="mt-2 text-sm text-gray-500">When the meeting will start</p>
@@ -119,15 +119,15 @@
                 <!-- Registration Form Required -->
                 <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
                     <div class="flex items-start">
-                        <input type="checkbox" name="require_registration" id="require_registration" value="1"
-                            {{ old('require_registration', false) ? 'checked' : '' }}
-                            class="h-5 w-5 text-red-600 focus:ring-red-500 border-gray-300 rounded mt-0.5">
+                        <input type="hidden" name="require_registration" value="1">
+                        <input type="checkbox" id="require_registration" disabled checked
+                            class="h-5 w-5 text-gray-400 bg-gray-100 border-gray-300 rounded mt-0.5 cursor-not-allowed">
                         <div class="ml-3">
-                            <label for="require_registration" class="text-sm font-medium text-gray-900 cursor-pointer">
-                                Require Registration Form
+                            <label for="require_registration" class="text-sm font-medium text-gray-900">
+                                Require Registration Form (Enforced)
                             </label>
                             <p class="text-sm text-gray-600 mt-1">
-                                If enabled, users must fill a registration form before joining the meeting
+                                Secure registration is now automatic. All users will receive unique join links.
                             </p>
                         </div>
                     </div>
@@ -233,7 +233,40 @@
 
                 <!-- Exclude Specific Users (Optional) -->
                 @if($users->count() > 0)
-                <div>
+                <div x-data="{
+                    search: '',
+                    entriesLimit: 10,
+                    get filteredUsers() {
+                        const searchLower = this.search.toLowerCase();
+                        return Array.from(document.querySelectorAll('.user-row')).filter(row => {
+                            const name = row.dataset.name.toLowerCase();
+                            const email = row.dataset.email.toLowerCase();
+                            const plan = row.dataset.plan.toLowerCase();
+                            return name.includes(searchLower) || email.includes(searchLower) || plan.includes(searchLower);
+                        });
+                    },
+                    filterUsers() {
+                        const searchLower = this.search.toLowerCase();
+                        const rows = document.querySelectorAll('.user-row');
+                        let visibleCount = 0;
+                        rows.forEach(row => {
+                            const name = row.dataset.name.toLowerCase();
+                            const email = row.dataset.email.toLowerCase();
+                            const plan = row.dataset.plan.toLowerCase();
+                            const matches = name.includes(searchLower) || email.includes(searchLower) || plan.includes(searchLower);
+                            const withinLimit = visibleCount < this.entriesLimit;
+                            if (matches && withinLimit) {
+                                row.style.display = 'flex';
+                                visibleCount++;
+                            } else if (matches) {
+                                row.style.display = 'none';
+                            } else {
+                                row.style.display = 'none';
+                            }
+                        });
+                        document.getElementById('visible-count').textContent = visibleCount;
+                    }
+                }" x-init="filterUsers()">
                     <div class="flex items-center justify-between mb-3">
                         <label class="block text-sm font-medium text-gray-700">
                             Select Users to Invite
@@ -244,26 +277,63 @@
                         </label>
                     </div>
                     <p class="text-sm text-gray-600 mb-3">Check the students you want to invite to this meeting.</p>
-                    <div class="border border-gray-300 rounded-lg p-4 max-h-64 overflow-y-auto bg-gray-50">
+                    
+                    <!-- Search and Entries Controls -->
+                    <div class="flex flex-col sm:flex-row gap-3 mb-4">
+                        <div class="flex-1">
+                            <div class="relative">
+                                <input type="text" 
+                                    x-model="search" 
+                                    @input="filterUsers()"
+                                    placeholder="Search by name, email or plan..."
+                                    class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500">
+                                <svg class="absolute left-3 top-2.5 h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                                </svg>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="text-sm text-gray-600 whitespace-nowrap">Show:</label>
+                            <select x-model="entriesLimit" @change="filterUsers()" 
+                                class="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-sm">
+                                <option value="10">10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                                <option value="999">All</option>
+                            </select>
+                            <span class="text-sm text-gray-500">
+                                (<span id="visible-count">0</span> of {{ $users->count() }})
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="border border-gray-300 rounded-lg p-4 max-h-80 overflow-y-auto bg-gray-50">
                         <div class="space-y-2">
                             @foreach($users as $user)
-                                <div class="flex items-center py-2 px-3 hover:bg-white rounded transition">
+                                <div class="user-row flex items-center py-2 px-3 hover:bg-white rounded transition"
+                                     data-name="{{ $user->name }}"
+                                     data-email="{{ $user->email }}"
+                                     data-plan="{{ $user->subscription->plan->name ?? 'No Plan' }}">
                                     <input type="checkbox" name="user_ids[]" value="{{ $user->id }}" 
                                         id="user_{{ $user->id }}"
                                         class="user-checkbox h-4 w-4 text-red-600 focus:ring-red-500 border-gray-300 rounded"
                                         {{ in_array($user->id, old('user_ids', $selectedUsers ?? [])) ? 'checked' : '' }}>
                                     <label for="user_{{ $user->id }}" class="ml-3 flex-1 cursor-pointer">
-                                        <div class="flex items-center justify-between">
-                                            <div>
+                                        <div class="flex items-center justify-between flex-wrap gap-2">
+                                            <div class="flex items-center gap-2">
                                                 <span class="text-sm font-medium text-gray-900">{{ $user->name }}</span>
-                                                <span class="text-xs text-gray-500 ml-2">{{ $user->email }}</span>
+                                                <span class="text-xs text-gray-500">{{ $user->email }}</span>
                                             </div>
-                                            @if($user->subscription)
-                                            <div class="text-xs text-gray-600">
-                                                <span class="bg-blue-100 px-2 py-1 rounded">{{ $user->subscription->remaining_sessions }} sessions</span>
-                                                <span class="bg-green-100 px-2 py-1 rounded ml-1">Valid till {{ $user->subscription->valid_until->format('M d') }}</span>
+                                            <div class="flex items-center gap-2 text-xs">
+                                                @if($user->subscription && $user->subscription->plan)
+                                                    <span class="bg-purple-100 text-purple-700 px-2 py-1 rounded font-medium">{{ $user->subscription->plan->name }}</span>
+                                                @endif
+                                                @if($user->subscription)
+                                                    <span class="bg-blue-100 text-blue-700 px-2 py-1 rounded">{{ $user->subscription->remaining_sessions }} sessions</span>
+                                                    <span class="bg-green-100 text-green-700 px-2 py-1 rounded">Valid till {{ $user->subscription->valid_until->format('M d') }}</span>
+                                                @endif
                                             </div>
-                                            @endif
                                         </div>
                                     </label>
                                 </div>
@@ -304,6 +374,22 @@
                 </div>
 
                 <!-- Action Buttons -->
+                @if(config('app.demo_mode'))
+                <div class="flex items-center justify-end space-x-4 pt-6 border-t border-gray-200">
+                    <a href="{{ route('admin.zoom-meetings.index') }}" 
+                        class="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 font-medium hover:bg-gray-50 transition">
+                        Cancel
+                    </a>
+                    <button type="button"
+                        onclick="alert('No API allowed on demo'); return false;"
+                        class="px-6 py-3 bg-red-600 text-white font-medium rounded-lg shadow-md flex items-center space-x-2 opacity-50 cursor-not-allowed">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                        </svg>
+                        <span>Create Meeting</span>
+                    </button>
+                </div>
+                @else
                 <div class="flex items-center justify-end space-x-4 pt-6 border-t border-gray-200">
                     <a href="{{ route('admin.zoom-meetings.index') }}" 
                         class="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 font-medium hover:bg-gray-50 transition">
@@ -322,6 +408,7 @@
                         <span id="submitText">Create Meeting</span>
                     </button>
                 </div>
+                @endif
             </form>
         </div>
     </div>

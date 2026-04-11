@@ -10,18 +10,7 @@ class ActivityLogController extends Controller
 {
     public function index(Request $request)
     {
-        // Check for OTP authentication
-        if (!$request->session()->has('activity_log_auth')) {
-            return redirect()->route('admin.activity-logs.otp.request');
-        }
-        
-        // Check session expiry (15 minutes)
-        $authTime = $request->session()->get('activity_log_auth_time');
-        if (!$authTime || now()->diffInMinutes($authTime) >= 15) {
-            $request->session()->forget(['activity_log_auth', 'activity_log_auth_time']);
-            return redirect()->route('admin.activity-logs.otp.request')
-                ->with('error', 'Session expired. Please verify again.');
-        }
+        // OTP verification removed - admin can access logs directly
 
         $query = ActivityLog::query();
 

@@ -80,8 +80,14 @@
                 <!-- Price -->
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Price (₹)</label>
-                    <input type="number" step="0.01" name="price" value="{{ old('price', $plan->price) }}" required
-                        class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition">
+                    @if(config('app.demo_mode'))
+                        <input type="text" value="***" disabled
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm bg-gray-100 cursor-not-allowed text-gray-500">
+                        <input type="hidden" name="price" value="{{ old('price', $plan->price) }}">
+                    @else
+                        <input type="number" step="0.01" name="price" value="{{ old('price', $plan->price) }}" required
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition">
+                    @endif
                 </div>
 
                 <!-- Recommended For -->

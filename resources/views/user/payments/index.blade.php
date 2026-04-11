@@ -16,41 +16,45 @@
             </a>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <div class="bg-gradient-to-br from-red-500 to-red-600 text-white rounded-xl p-5 shadow">
-                <p class="text-xs uppercase tracking-wide text-red-100 font-semibold">Total Success Amount</p>
-                <p class="mt-2 text-3xl font-bold">₹{{ number_format(($successAmount ?? 0) / 100, 2) }}</p>
-                <p class="mt-1 text-xs text-red-100">Across {{ $successCount }} successful payments</p>
-            </div>
-            <div class="bg-white border border-green-100 rounded-xl p-5 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <p class="text-xs uppercase tracking-wide text-green-600 font-semibold">Successful</p>
-                    <span class="inline-flex items-center justify-center h-8 w-8 rounded-full bg-green-100 text-green-600"><i class="fas fa-check"></i></span>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+            <div class="bg-gradient-to-br from-red-500 to-red-600 text-white rounded-lg p-3 shadow-sm">
+                <p class="text-[10px] uppercase tracking-wide text-red-100 font-bold">Total Success Amount</p>
+                <div class="flex items-baseline gap-1 mt-1">
+                    <p class="text-xl font-bold">₹{{ number_format(($successAmount ?? 0) / 100, 2) }}</p>
+                    <span class="text-[10px] text-red-100 uppercase">/ {{ $successCount }} TXNs</span>
                 </div>
-                <p class="mt-2 text-3xl font-bold text-gray-900">{{ $successCount }}</p>
-                <p class="mt-1 text-xs text-gray-500">Completed transactions</p>
             </div>
-            <div class="bg-white border border-red-100 rounded-xl p-5 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <p class="text-xs uppercase tracking-wide text-red-600 font-semibold">Failed</p>
-                    <span class="inline-flex items-center justify-center h-8 w-8 rounded-full bg-red-100 text-red-600"><i class="fas fa-times"></i></span>
+            <div class="bg-white border border-green-100 rounded-lg p-3 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] uppercase tracking-wide text-green-600 font-bold">Successful</p>
+                    <p class="text-xl font-bold text-gray-900 mt-1">{{ $successCount }}</p>
                 </div>
-                <p class="mt-2 text-3xl font-bold text-gray-900">{{ $failedCount }}</p>
-                <p class="mt-1 text-xs text-gray-500">Attempts needing attention</p>
+                <div class="h-8 w-8 rounded-full bg-green-50 flex items-center justify-center text-green-600">
+                    <i class="fas fa-check text-sm"></i>
+                </div>
+            </div>
+            <div class="bg-white border border-red-100 rounded-lg p-3 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] uppercase tracking-wide text-red-600 font-bold">Failed</p>
+                    <p class="text-xl font-bold text-gray-900 mt-1">{{ $failedCount }}</p>
+                </div>
+                <div class="h-8 w-8 rounded-full bg-red-50 flex items-center justify-center text-red-600">
+                    <i class="fas fa-times text-sm"></i>
+                </div>
             </div>
         </div>
 
-        <form method="GET" action="{{ route('user.payments.index') }}" class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
-            <div class="md:col-span-2">
-                <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Search</label>
+        <form method="GET" action="{{ route('user.payments.index') }}" class="grid grid-cols-12 gap-3 mb-4 items-end bg-gray-50 p-3 rounded-lg border border-gray-100">
+            <div class="col-span-12 md:col-span-3">
+                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Search</label>
                 <input type="text" name="search" value="{{ request('search') }}"
-                       placeholder="Order ID or Payment ID"
-                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent">
+                       placeholder="Order/Payment ID"
+                       class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:ring-1 focus:ring-red-500 focus:border-red-500">
             </div>
 
-            <div>
-                <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Status</label>
-                <select name="status" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent">
+            <div class="col-span-6 md:col-span-2">
+                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Status</label>
+                <select name="status" class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:ring-1 focus:ring-red-500 focus:border-red-500">
                     <option value="">All</option>
                     @foreach($statusOptions as $value => $label)
                         <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
@@ -58,9 +62,9 @@
                 </select>
             </div>
 
-            <div>
-                <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Method</label>
-                <select name="method" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent">
+            <div class="col-span-6 md:col-span-2">
+                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Method</label>
+                <select name="method" class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:ring-1 focus:ring-red-500 focus:border-red-500">
                     <option value="">All</option>
                     @foreach($methodOptions as $method)
                         <option value="{{ $method }}" @selected(request('method') === $method)>{{ strtoupper($method) }}</option>
@@ -68,67 +72,61 @@
                 </select>
             </div>
 
-            <div>
-                <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">From</label>
+            <div class="col-span-6 md:col-span-2">
+                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">From</label>
                 <input type="date" name="from" value="{{ request('from') }}"
-                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent">
+                       class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:ring-1 focus:ring-red-500 focus:border-red-500">
             </div>
 
-            <div>
-                <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">To</label>
+            <div class="col-span-6 md:col-span-2">
+                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">To</label>
                 <input type="date" name="to" value="{{ request('to') }}"
-                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent">
+                       class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:ring-1 focus:ring-red-500 focus:border-red-500">
             </div>
 
-            <div class="md:col-span-5 flex flex-col sm:flex-row sm:items-center gap-3">
-                <button type="submit" class="inline-flex items-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-semibold transition">
-                    <i class="fas fa-search mr-2"></i>
-                    Filter
+            <div class="col-span-12 md:col-span-1 flex gap-1">
+                <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white rounded px-2 py-1.5 text-xs font-medium transition">
+                     Go
                 </button>
-                <a href="{{ route('user.payments.index') }}" class="inline-flex items-center px-4 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg text-sm font-semibold transition">
-                    <i class="fas fa-undo mr-2"></i>
-                    Reset
+                <a href="{{ route('user.payments.index') }}" class="w-full bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 rounded px-2 py-1.5 text-xs font-medium transition text-center">
+                    <i class="fas fa-times"></i>
                 </a>
             </div>
         </form>
 
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto border rounded-lg">
             <table class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Date</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Order ID</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Payment ID</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Plan</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Method</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Amount</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</th>
+                        <th class="px-3 py-2 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wide">Date</th>
+                        <th class="px-3 py-2 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wide">Order ID</th>
+                        <th class="px-3 py-2 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wide">Plan</th>
+                        <th class="px-3 py-2 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wide">Method</th>
+                        <th class="px-3 py-2 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wide">Amount</th>
+                        <th class="px-3 py-2 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wide">Status</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 bg-white">
                     @forelse($payments as $payment)
                         <tr class="hover:bg-gray-50">
-                            <td class="px-4 py-4 text-sm text-gray-700">
-                                <div class="font-semibold">{{ $payment->created_at->format('d M Y') }}</div>
-                                <div class="text-xs text-gray-500">{{ $payment->created_at->format('h:i A') }}</div>
+                            <td class="px-3 py-2 text-xs text-gray-700">
+                                <div class="font-bold">{{ $payment->created_at->format('d M Y') }}</div>
+                                <div class="text-[10px] text-gray-500">{{ $payment->created_at->format('h:i A') }}</div>
                             </td>
-                            <td class="px-4 py-4 text-sm text-gray-700">
-                                <span class="font-mono text-xs bg-gray-100 px-2 py-1 rounded">{{ $payment->razorpay_order_id }}</span>
+                            <td class="px-3 py-2 text-xs text-gray-700">
+                                <span class="font-mono text-[10px] bg-gray-100 px-1.5 py-0.5 rounded">{{ $payment->razorpay_order_id }}</span>
                             </td>
-                            <td class="px-4 py-4 text-sm text-gray-700">
-                                <span class="font-mono text-xs bg-gray-100 px-2 py-1 rounded">{{ $payment->razorpay_payment_id ?? '—' }}</span>
+                            <td class="px-3 py-2 text-xs text-gray-700 hidden sm:table-cell">
+                                <div class="font-bold">{{ optional($payment->order->plan)->name ?? '—' }}</div>
+                                <div class="text-[10px] text-gray-500">Mode: {{ strtoupper($payment->order->activation_mode ?? 'QUEUE') }}</div>
                             </td>
-                            <td class="px-4 py-4 text-sm text-gray-700">
-                                <div class="font-semibold">{{ optional($payment->order->plan)->name ?? '—' }}</div>
-                                <div class="text-xs text-gray-500">Mode: {{ strtoupper($payment->order->activation_mode ?? 'QUEUE') }}</div>
-                            </td>
-                            <td class="px-4 py-4 text-sm text-gray-700">
+                            <td class="px-3 py-2 text-xs text-gray-700">
                                 {{ $payment->payment_method ? strtoupper($payment->payment_method) : '—' }}
                             </td>
-                            <td class="px-4 py-4 text-sm text-gray-700">
+                            <td class="px-3 py-2 text-xs text-gray-700 font-bold">
                                 ₹{{ number_format(((int) ($payment->amount ?? 0)) / 100, 2) }}
                             </td>
-                            <td class="px-4 py-4 text-sm">
+                            <td class="px-3 py-2 text-xs">
                                 @php
                                     $status = $payment->status;
                                     $statusStyles = [

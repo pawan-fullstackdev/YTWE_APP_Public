@@ -107,14 +107,17 @@ class RecordingController extends Controller
             return back()->with('error', 'Recording requests are only allowed within 24 hours after the meeting ends.');
         }
 
-        $subscription = $user->subscription()
-            ->where('status', 'active')
-            ->where('remaining_sessions', '>', 0)
-            ->where('valid_until', '>=', now())
-            ->first();
+        // Skip subscription check for admins
+        if (!$user->isAdmin()) {
+            $subscription = $user->subscription()
+                ->where('status', 'active')
+                ->where('remaining_sessions', '>', 0)
+                ->where('valid_until', '>=', now())
+                ->first();
 
-        if (! $subscription) {
-            return back()->with('error', 'You have no remaining sessions. Please renew or purchase a subscription.');
+            if (! $subscription) {
+                return back()->with('error', 'You have no remaining sessions. Please renew or purchase a subscription.');
+            }
         }
 
         $existingAccess = RecordingAccess::where('recording_id', $recording->id)
@@ -125,12 +128,15 @@ class RecordingController extends Controller
             return back()->with('error', 'You have already requested access to this recording.');
         }
 
-        $this->subscriptionUsageService->consumeSessions($user, 1, [
-            'source' => 'recording_access',
-            'zoom_meeting_id' => $meeting->id,
-            'zoom_meeting_meeting_id' => $meeting->meeting_id,
-            'recording_id' => $recording->id,
-        ]);
+        // Only deduct sessions for non-admin users
+        if (!$user->isAdmin()) {
+            $this->subscriptionUsageService->consumeSessions($user, 1, [
+                'source' => 'recording_access',
+                'zoom_meeting_id' => $meeting->id,
+                'zoom_meeting_meeting_id' => $meeting->meeting_id,
+                'recording_id' => $recording->id,
+            ]);
+        }
 
         RecordingAccess::create([
             'recording_id'        => $recording->id,
@@ -138,7 +144,7 @@ class RecordingController extends Controller
             'status'              => 'active',
             'access_started_at'   => now(),
             'access_expires_at'   => now()->addDay(),
-            'session_deducted_at' => now(),
+            'session_deducted_at' => $user->isAdmin() ? null : now(),
         ]);
 
         return back()->with('success', 'Recording access activated for 24 hours.');
@@ -173,51 +179,20 @@ class RecordingController extends Controller
     }
 
     /**
-     * Allow first-time users to view a single latest recording with a 24-hour window without consuming sessions.
+     * Redirect first-time users to plans page - no free recording access.
+     * Users must request a trial or purchase a plan first.
      */
     public function trial()
     {
         $user = Auth::user();
 
-        // If user already has any subscription history, send them to normal dashboard
+        // If user has any subscription history, send them to normal dashboard
         if ($user->subscriptions()->exists()) {
             return redirect()->route('user.dashboard');
         }
 
-        $recording = Recording::where('status', 'available')
-            ->orderByDesc('recorded_at')
-            ->first();
-
-        if (! $recording) {
-            return redirect()->route('user.dashboard')->with('error', 'No trial recording is available at the moment.');
-        }
-
-        $meeting = $recording->meeting;
-        if (! $meeting) {
-            return redirect()->route('user.dashboard')->with('error', 'Trial recording is not linked to a valid meeting.');
-        }
-
-        $access = RecordingAccess::where('recording_id', $recording->id)
-            ->where('user_id', $user->id)
-            ->first();
-
-        if (! $access || ! $access->access_expires_at || now()->gte($access->access_expires_at)) {
-            // (Re)issue a 24-hour access window for this trial recording
-            $access = RecordingAccess::updateOrCreate(
-                [
-                    'recording_id' => $recording->id,
-                    'user_id'      => $user->id,
-                ],
-                [
-                    'status'              => 'active',
-                    'access_started_at'   => now(),
-                    'access_expires_at'   => now()->addDay(),
-                    'session_deducted_at' => null,
-                ]
-            );
-        }
-
-        // Reuse existing watch route logic / UI
-        return redirect()->route('user.recordings.watch', [$meeting, $recording]);
+        // Redirect to plans page with message to start trial or buy a plan
+        return redirect()->route('user.plans.index')
+            ->with('info', 'To watch recorded sessions, please start a free trial or purchase a plan.');
     }
 }

@@ -75,7 +75,7 @@
                 <div>
                     <p class="text-gray-500 text-sm font-medium">Most Popular</p>
                     <p class="text-lg font-bold text-gray-800 mt-2">
-                        {{ optional($plans->sortByDesc('subscriptions_count')->first())->name ?? '-' }}
+                        @if(config('app.demo_mode')) Standard Plan @else {{ optional($plans->sortByDesc('subscriptions_count')->first())->name ?? '-' }} @endif
                     </p>
                 </div>
                 <div class="bg-blue-100 rounded-full p-3">
@@ -92,7 +92,7 @@
                 <div>
                     <p class="text-gray-500 text-sm font-medium">Average Price</p>
                     <p class="text-3xl font-bold text-gray-800 mt-2">
-                        ₹{{ number_format($plans->avg('price') ?? 0, 2) }}
+                        @if(config('app.demo_mode')) ***** @else ₹{{ number_format($plans->avg('price') ?? 0, 2) }} @endif
                     </p>
                 </div>
                 <div class="bg-green-100 rounded-full p-3">
@@ -110,7 +110,7 @@
                 <div>
                     <p class="text-gray-500 text-sm font-medium">Total Revenue (approx)</p>
                     <p class="text-3xl font-bold text-gray-800 mt-2">
-                        ₹{{ number_format($plans->sum('price') ?? 0, 2) }}
+                        @if(config('app.demo_mode')) ***** @else ₹{{ number_format($plans->sum('price') ?? 0, 2) }} @endif
                     </p>
                 </div>
                 <div class="bg-orange-100 rounded-full p-3">
@@ -129,10 +129,50 @@
             <table class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Plan Name</th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Sessions</th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Validity (days)</th>
-                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
+                        @php
+                            $currentSort = $sortColumn ?? 'name';
+                            $currentDir = $sortDirection ?? 'asc';
+                        @endphp
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <a href="{{ request()->fullUrlWithQuery(['sort' => 'name', 'direction' => ($currentSort === 'name' && $currentDir === 'asc') ? 'desc' : 'asc']) }}" class="flex items-center gap-1 hover:text-red-600">
+                                Plan Name
+                                @if($currentSort === 'name')
+                                    <span class="text-red-600">{{ $currentDir === 'asc' ? '↑' : '↓' }}</span>
+                                @else
+                                    <span class="text-gray-400">↕</span>
+                                @endif
+                            </a>
+                        </th>
+                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <a href="{{ request()->fullUrlWithQuery(['sort' => 'sessions', 'direction' => ($currentSort === 'sessions' && $currentDir === 'asc') ? 'desc' : 'asc']) }}" class="flex items-center justify-center gap-1 hover:text-red-600">
+                                Sessions
+                                @if($currentSort === 'sessions')
+                                    <span class="text-red-600">{{ $currentDir === 'asc' ? '↑' : '↓' }}</span>
+                                @else
+                                    <span class="text-gray-400">↕</span>
+                                @endif
+                            </a>
+                        </th>
+                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <a href="{{ request()->fullUrlWithQuery(['sort' => 'validity_days', 'direction' => ($currentSort === 'validity_days' && $currentDir === 'asc') ? 'desc' : 'asc']) }}" class="flex items-center justify-center gap-1 hover:text-red-600">
+                                Validity (days)
+                                @if($currentSort === 'validity_days')
+                                    <span class="text-red-600">{{ $currentDir === 'asc' ? '↑' : '↓' }}</span>
+                                @else
+                                    <span class="text-gray-400">↕</span>
+                                @endif
+                            </a>
+                        </th>
+                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <a href="{{ request()->fullUrlWithQuery(['sort' => 'price', 'direction' => ($currentSort === 'price' && $currentDir === 'asc') ? 'desc' : 'asc']) }}" class="flex items-center justify-center gap-1 hover:text-red-600">
+                                Price
+                                @if($currentSort === 'price')
+                                    <span class="text-red-600">{{ $currentDir === 'asc' ? '↑' : '↓' }}</span>
+                                @else
+                                    <span class="text-gray-400">↕</span>
+                                @endif
+                            </a>
+                        </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Recommended For</th>
                         <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                     </tr>
@@ -140,10 +180,16 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($plans as $plan)
                         <tr class="hover:bg-gray-50 transition duration-150">
-                            <td class="px-6 py-4 font-medium text-gray-900">{{ $plan->name }}</td>
+                            <td class="px-6 py-4 font-medium text-gray-900">
+                                @if(config('app.demo_mode')) Yoga Class Plan #{{ $plan->id }} @else {{ $plan->name }} @endif
+                            </td>
                             <td class="px-6 py-4 text-center">{{ $plan->sessions }}</td>
-                            <td class="px-6 py-4 text-center">{{ $plan->validity_days }}</td>
-                            <td class="px-6 py-4 text-center">₹{{ number_format($plan->price, 2) }}</td>
+                            <td class="px-6 py-4 text-center">
+                                @if(config('app.demo_mode')) *** @else {{ $plan->validity_days }} @endif
+                            </td>
+                            <td class="px-6 py-4 text-center">
+                                @if(config('app.demo_mode')) ***** @else ₹{{ number_format($plan->price, 2) }} @endif
+                            </td>
                             <td class="px-6 py-4 text-gray-600">{{ $plan->recommended_for ?? '-' }}</td>
                             <td class="px-6 py-4 text-center">
                                 <div class="flex items-center justify-center space-x-2">

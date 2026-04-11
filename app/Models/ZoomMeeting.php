@@ -75,7 +75,7 @@ class ZoomMeeting extends Model
     }
 
     /** 
-     * ✅ Zoom Meeting Participant Count Update
+     * ??? Zoom Meeting Participant Count Update
      * This ensures every time attendance is synced, 
      * the participants_count field reflects the actual number of attendees.
      */
@@ -251,6 +251,9 @@ class ZoomMeeting extends Model
             $query->where('remaining_sessions', '>', 0)
                   ->where('valid_until', '>=', now())
                   ->where('status', 'active');
-        })->with('subscription.plan')->get();
+        })->with('subscription.plan')
+          ->orderBy('name', 'asc')
+          ->get();
     }
 }
+

@@ -19,7 +19,7 @@ class AdminUserRegisteredMail extends Mailable
 
     public function build(): self
     {
-        return $this->subject('New User Registered - Yoga Time')
+        return $this->subject('New User Registered - ' . config('app.name'))
             ->view('emails.admin.user-registered');
     }
 }

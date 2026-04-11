@@ -24,7 +24,9 @@ class SubscriptionController extends Controller
     {
         $query = Subscription::with(['user', 'plan']);
 
-        // Search by user name or email
+        // --- FILTERING ---
+
+        // Search by user name or email (Global Search)
         if ($request->filled('search')) {
             $search = $request->input('search');
             $query->whereHas('user', function ($q) use ($search) {
@@ -33,26 +35,130 @@ class SubscriptionController extends Controller
             });
         }
 
-        // Filter by type (Active / Expired)
+        // Filter by Plan
+        if ($request->filled('plan_id')) {
+            $query->where('plan_id', $request->plan_id);
+        }
+
+        // Filter by Status (Dropdown)
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+        // Filter by Type (Quick Filters: active/expired) - keeping for backward compatibility/quick links
         if ($request->has('type') && in_array($request->type, ['active', 'expired'])) {
             $query->where('status', $request->type);
         }
 
-        // Filter by expiring soon
-        if ($request->filled('expiring')) {
+        // Filter by Start Date
+        if ($request->filled('start_date')) {
+            $query->whereDate('created_at', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $query->whereDate('created_at', '<=', $request->end_date);
+        }
+        
+        // Filter by Valid Until (Start/End Range)
+        if ($request->filled('valid_from')) {
+            $query->whereDate('valid_until', '>=', $request->valid_from);
+        }
+        if ($request->filled('valid_until')) {
+            $query->whereDate('valid_until', '<=', $request->valid_until);
+        }
+
+        // Filter by Remaining Sessions (Min/Max or exact)
+        if ($request->filled('sessions_min')) {
+            $query->where('remaining_sessions', '>=', $request->sessions_min);
+        }
+        if ($request->filled('sessions_max')) {
+            $query->where('remaining_sessions', '<=', $request->sessions_max);
+        }
+
+        // Filter by expiring soon (Quick Filter logic)
+        if ($request->has('expiring') && $request->expiring !== null && $request->expiring !== '') {
             $days = (int) $request->expiring;
             $query->where('status', Subscription::STATUS_ACTIVE)
                   ->whereDate('valid_until', '<=', now()->addDays($days))
                   ->whereDate('valid_until', '>=', now());
         }
 
-        // Additional filters
-        if ($request->filled('plan_id')) $query->where('plan_id', $request->plan_id);
-        if ($request->filled('status')) $query->where('status', $request->status);
-        if ($request->filled('start_date')) $query->whereDate('created_at', '>=', $request->start_date);
-        if ($request->filled('end_date')) $query->whereDate('created_at', '<=', $request->end_date);
+        // Advanced Expiry Filter (dropdown options)
+        if ($request->filled('expiry_filter')) {
+            $expiryFilter = $request->expiry_filter;
+            
+            switch ($expiryFilter) {
+                case 'today':
+                    $query->where('status', Subscription::STATUS_ACTIVE)
+                          ->whereDate('valid_until', now()->toDateString());
+                    break;
+                case '2days':
+                    $query->where('status', Subscription::STATUS_ACTIVE)
+                          ->whereDate('valid_until', '>=', now())
+                          ->whereDate('valid_until', '<=', now()->addDays(2));
+                    break;
+                case 'week':
+                    $query->where('status', Subscription::STATUS_ACTIVE)
+                          ->whereDate('valid_until', '>=', now())
+                          ->whereDate('valid_until', '<=', now()->addDays(7));
+                    break;
+                case 'month':
+                    $query->where('status', Subscription::STATUS_ACTIVE)
+                          ->whereDate('valid_until', '>=', now())
+                          ->whereDate('valid_until', '<=', now()->addDays(30));
+                    break;
+                case 'expired':
+                    $query->where(function($q) {
+                        $q->where('status', 'expired')
+                          ->orWhere(function($q2) {
+                              $q2->where('status', Subscription::STATUS_ACTIVE)
+                                 ->whereDate('valid_until', '<', now());
+                          });
+                    });
+                    break;
+                case 'expired_5days':
+                    $query->whereDate('valid_until', '>=', now()->subDays(5))
+                          ->whereDate('valid_until', '<', now());
+                    break;
+                case 'expired_week':
+                    $query->whereDate('valid_until', '>=', now()->subDays(7))
+                          ->whereDate('valid_until', '<', now());
+                    break;
+            }
+        }
 
-        $subscriptions = $query->latest()->paginate(10)->withQueryString();
+        // --- SORTING ---
+        $sortColumn = $request->input('sort', 'user_name');
+        $sortDirection = $request->input('direction', 'asc');
+
+        // Allow sorting by relation columns
+        if ($sortColumn === 'user_name') {
+            $query->leftJoin('users', 'subscriptions.user_id', '=', 'users.id')
+                  ->orderBy('users.name', $sortDirection)
+                  ->select('subscriptions.*'); // Avoid column collisions
+        } elseif ($sortColumn === 'plan_name') {
+            $query->leftJoin('plans', 'subscriptions.plan_id', '=', 'plans.id')
+                  ->orderBy('plans.name', $sortDirection)
+                  ->select('subscriptions.*');
+        } else {
+            // Default sorting on Subscription model columns
+            if (in_array($sortColumn, ['created_at', 'valid_until', 'remaining_sessions', 'status'])) {
+                $query->orderBy($sortColumn, $sortDirection);
+            } else {
+                // Fallback: sort by user name A-Z
+                $query->leftJoin('users', 'subscriptions.user_id', '=', 'users.id')
+                      ->orderBy('users.name', 'asc')
+                      ->select('subscriptions.*');
+            }
+        }
+
+        // --- PAGINATION ---
+        $perPage = $request->input('per_page', 10);
+        if (!in_array($perPage, [10, 25, 50, 100])) {
+            $perPage = 10;
+        }
+
+        $subscriptions = $query->paginate($perPage)->withQueryString();
+        
+        // Other data for view
         $customTopUpRequests = PlanRequest::with(['user:id,name,email', 'subscription.plan:id,name', 'processedBy:id,name'])
             ->whereNotNull('custom_sessions')
             ->orderByDesc('requested_at')
@@ -72,7 +178,10 @@ class SubscriptionController extends Controller
         ];
 
         return view('admin.subscriptions.index', compact('subscriptions', 'plans', 'counts', 'customTopUpRequests'))
-            ->with('type', $request->type);
+            ->with('type', $request->type)
+            ->with('sort', $sortColumn)
+            ->with('direction', $sortDirection)
+            ->with('perPage', $perPage);
     }
 
     /**
@@ -122,15 +231,35 @@ class SubscriptionController extends Controller
      */
     public function show(Subscription $subscription)
     {
-        // Fetch history for the same user excluding the current subscription
+        // Fetch history for the same user (Exact copy of User View logic matches all)
         $history = Subscription::where('user_id', $subscription->user_id)
-            ->where('id', '!=', $subscription->id)
             ->with('plan')
-            ->latest()
+            ->orderByDesc('created_at') // Match User View sorting
             ->get();
 
-        // Optionally attendance / other stats could be added here and passed to the view
-        return view('admin.subscriptions.show', compact('subscription', 'history'));
+        // Fetch redemptions for this specific subscription
+        $redemptions = \App\Models\SubscriptionRedemption::where('subscription_id', $subscription->id)
+            ->orderByDesc('created_at')
+            ->paginate(15);
+
+        // Detailed Stats specific to this subscription
+        $attendanceCount = \App\Models\SubscriptionRedemption::where('subscription_id', $subscription->id)
+            ->where('source', 'zoom_attendance')
+            ->count();
+            
+        $recordingCount = \App\Models\SubscriptionRedemption::where('subscription_id', $subscription->id)
+            ->where('source', 'recording_access')
+            ->count();
+
+        $stats = [
+            'attendance_count' => $attendanceCount,
+            'recording_count' => $recordingCount,
+            'used_sessions' => $subscription->sessions_used ?? 0,
+            'remaining_sessions' => $subscription->remaining_sessions ?? 0,
+            'valid_until' => $subscription->valid_until,
+        ];
+
+        return view('admin.subscriptions.show', compact('subscription', 'history', 'redemptions', 'stats'));
     }
 
     /**

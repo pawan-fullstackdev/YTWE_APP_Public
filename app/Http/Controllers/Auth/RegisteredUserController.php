@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -33,9 +34,9 @@ class RegisteredUserController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255', 'regex:/^[\pL\s.]+$/u'],
+            'name' => ['required', 'string', 'max:255', 'regex:/^[\pL\s.-]+$/u'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:'.User::class],
-            'phone' => ['required', 'string', 'regex:/^\+\d{1,3}\d{7,12}$/'],
+            'phone' => ['required', 'string', 'regex:/^\+?[\d\s-]{7,15}$/'],
             'password' => ['required', 'confirmed', \Illuminate\Validation\Rules\Password::defaults()],
         ]);
 
@@ -75,6 +76,9 @@ class RegisteredUserController extends Controller
             ]);
         }
 
-        return redirect()->route('login')->with('status', 'Registration successful! Please check your email to verify your account.');
+        // Log in the user so they can access the verification page
+        Auth::login($user);
+
+        return redirect()->route('verification.notice')->with('status', 'Registration successful! Please check your email to verify your account.');
     }
 }

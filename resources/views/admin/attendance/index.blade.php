@@ -9,7 +9,8 @@
             <h1 class="text-3xl font-bold text-gray-800">Attendance Management</h1>
             <p class="text-gray-600 mt-1">Track attendance across all meetings</p>
         </div>
-        <form action="{{ route('admin.attendance.index') }}" method="GET" class="flex items-center space-x-3">
+        <form action="{{ route('admin.zoom-meetings.sync') }}" method="POST" class="flex items-center space-x-3">
+            @csrf
             <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg shadow-md flex items-center space-x-2">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
@@ -150,8 +151,8 @@
                         </div>
                     </td>
                     <td class="px-6 py-4">
-                        <div class="text-sm font-medium text-gray-900">{{ $meeting->start_time->format('M d, Y') }}</div>
-                        <div class="text-xs text-gray-500 mt-1">{{ $meeting->start_time->format('h:i A') }}</div>
+                        <div class="text-sm font-medium text-gray-900">{{ optional($meeting->start_time)->format('M d, Y') ?? 'N/A' }}</div>
+                        <div class="text-xs text-gray-500 mt-1">{{ optional($meeting->start_time)->format('h:i A') ?? 'N/A' }}</div>
                     </td>
                     <td class="px-6 py-4 text-center">
                         <button onclick="showParticipants({{ $meeting->id }}, '{{ addslashes($meeting->topic) }}', {{ $meeting->start_time > now() ? 'true' : 'false' }})"

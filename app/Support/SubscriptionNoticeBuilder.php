@@ -220,7 +220,7 @@ class SubscriptionNoticeBuilder
                 'icon' => 'fa-th-large',
             ];
         } elseif (!$hasActiveSubscription && !$latestSubscription) {
-            $headline = 'Welcome to Yoga Time with Prachi';
+            $headline = 'Welcome to ' . config('app.name');
             $message = 'We are thrilled to guide your yoga journey. Activate your first plan or try a session to get started.';
             $bannerVariant = 'welcome';
             $primaryCta = [
@@ -279,7 +279,7 @@ class SubscriptionNoticeBuilder
                 ]);
             } elseif (!$latestSubscription) {
                 $notifications->push([
-                    'title' => 'Welcome to Yoga Time with Prachi',
+                    'title' => 'Welcome to ' . config('app.name'),
                     'message' => 'We are excited to guide your practice. Explore sessions and get started today.',
                     'icon' => 'fa-hands-praying',
                     'cta_link' => null,

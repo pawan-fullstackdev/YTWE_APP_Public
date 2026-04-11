@@ -1,6 +1,6 @@
 <p>Hi Admin,</p>
 
-<p>A new user has just registered on the Yoga Time portal:</p>
+<p>A new user has just registered on the {{ config('app.name') }} portal:</p>
 
 <ul>
     <li><strong>Name:</strong> {{ $user->name }}</li>
@@ -11,4 +11,4 @@
 
 <p>You can view this user from the admin Users section.</p>
 
-<p>— Yoga Time System</p>
+<p>— {{ config('app.name') }} System</p>

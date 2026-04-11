@@ -13,6 +13,7 @@ class MeetingAttendance extends Model
     protected $fillable = [
         'zoom_meeting_id',
         'user_id',
+        'subscription_id',
         'zoom_email',
         'zoom_name',
         'zoom_participant_id',
@@ -22,12 +23,14 @@ class MeetingAttendance extends Model
         'leave_time',
         'duration',
         'status',
+        'session_deducted_at',
         'notes',
     ];
 
     protected $casts = [
         'join_time' => 'datetime',
         'leave_time' => 'datetime',
+        'session_deducted_at' => 'datetime',
     ];
 
     /**

@@ -10,6 +10,7 @@ use App\Models\Plan;
 use App\Models\PlanRequest;
 use App\Models\Subscription;
 use App\Models\SubscriptionOrder;
+use App\Models\TrialIntake;
 use App\Notifications\SubscriptionConfirmedNotification;
 use App\Services\Payments\RazorpayService;
 use App\Services\RazorpayPaymentProcessor;
@@ -126,6 +127,7 @@ class SubscriptionController extends Controller
             ->keyBy('plan_id');
         
         $paidTrialPlanId = (int) config('plans.paid_trial_plan_id');
+        $hasTrialIntake = TrialIntake::where('user_id', $user->id)->exists();
 
         return view('user.subscription.index', compact(
             'activeSubscription',
@@ -137,8 +139,10 @@ class SubscriptionController extends Controller
             'extensionRequests',
             'extensionEligibleSubscription',
             'latestExtensionRequest',
+            'latestExtensionRequest',
             'canRequestExtension',
-            'daysRemaining'
+            'daysRemaining',
+            'hasTrialIntake'
         ));
     }
 
@@ -153,6 +157,28 @@ class SubscriptionController extends Controller
             'plan_id' => ['required', 'exists:plans,id'],
             'activation_mode' => ['nullable', Rule::in(['queue', 'upgrade', 'start_now'])],
         ]);
+
+        // Enforce Mandatory Intake for Trial Plans
+        $trialPlanIds = array_filter([
+            (int) config('plans.free_trial_plan_id'),
+            (int) config('plans.paid_trial_plan_id'),
+        ]);
+
+        if (in_array((int)$validated['plan_id'], $trialPlanIds)) {
+            $hasIntake = TrialIntake::where('user_id', $user->id)->exists();
+            
+            if (!$hasIntake) {
+                if ($request->wantsJson()) {
+                    return response()->json([
+                        'message' => 'You must complete the brief Trial Intake questionnaire on your dashboard before activating a trial.',
+                    ], 422);
+                }
+                
+                return redirect()
+                    ->route('user.dashboard')
+                    ->with('error', 'You must complete the brief Trial Intake questionnaire on your dashboard before activating a trial.');
+            }
+        }
 
         $plan = Plan::where('is_active', true)->findOrFail($validated['plan_id']);
 
@@ -204,7 +230,24 @@ class SubscriptionController extends Controller
             ->active()
             ->where('remaining_sessions', '>', 0)
             ->orderByDesc('activated_at')
+            ->orderByDesc('activated_at')
             ->first();
+
+        // Enforce Mandatory Intake for Trial Plans (Razorpay Orders)
+        $trialPlanIds = array_filter([
+            (int) config('plans.free_trial_plan_id'),
+            (int) config('plans.paid_trial_plan_id'),
+        ]);
+
+        if (in_array($plan->id, $trialPlanIds)) {
+            $hasIntake = TrialIntake::where('user_id', $user->id)->exists();
+            
+            if (!$hasIntake) {
+                return response()->json([
+                    'message' => 'Please complete the brief Trial Intake questionnaire on your dashboard before purchasing this plan.',
+                ], 422);
+            }
+        }
 
         $mode = $this->resolveActivationMode($activeSubscription, $request->input('activation_mode'));
 

@@ -21,9 +21,12 @@
             'admin.reports.attendance.export'    => \Illuminate\Support\Facades\Route::has('admin.reports.attendance.export')
                 ? route('admin.reports.attendance.export')
                 : null,
+            'admin.reports.recording-access.export' => route('admin.reports.recording-access.export'),
+            'admin.reports.deductions.export'       => route('admin.reports.deductions.export'),
         ])),
     })"
     x-on:show-attendance.window="attendanceModalOpen = true; attendanceMeetingId = $event.detail.id"
+    x-on:show-deductions.window="deductionsModalOpen = true; deductionsMeetingId = String($event.detail.id)"
     class="space-y-6"
 >
 
@@ -37,7 +40,7 @@
         </div>
 
         {{-- Top section cards acting as large tabs --}}
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <div class="grid grid-cols-1 md:grid-cols-6 gap-4 mb-6">
             <button type="button" @click="activeTab = 'subscriptions'"
                     :class="activeTab === 'subscriptions' ? 'bg-red-600 text-white shadow' : 'bg-white text-gray-800 border border-gray-200 hover:border-red-300'"
                     class="text-left rounded-xl p-5 transition">
@@ -83,6 +86,30 @@
                 </p>
                 <p class="mt-2 text-lg font-semibold" :class="activeTab === 'attendance' ? 'text-white' : 'text-gray-900'">
                     Session-wise attendance details
+                </p>
+            </button>
+
+            <button type="button" @click="activeTab = 'recordings'"
+                    :class="activeTab === 'recordings' ? 'bg-red-600 text-white shadow' : 'bg-white text-gray-800 border border-gray-200 hover:border-red-300'"
+                    class="text-left rounded-xl p-5 transition">
+                <p class="text-xs uppercase tracking-wide font-semibold"
+                   :class="activeTab === 'recordings' ? 'text-red-100' : 'text-gray-500'">
+                    Recording Access
+                </p>
+                <p class="mt-2 text-lg font-semibold" :class="activeTab === 'recordings' ? 'text-white' : 'text-gray-900'">
+                    Who watched recordings
+                </p>
+            </button>
+
+            <button type="button" @click="activeTab = 'deductions'"
+                    :class="activeTab === 'deductions' ? 'bg-red-600 text-white shadow' : 'bg-white text-gray-800 border border-gray-200 hover:border-red-300'"
+                    class="text-left rounded-xl p-5 transition">
+                <p class="text-xs uppercase tracking-wide font-semibold"
+                   :class="activeTab === 'deductions' ? 'text-red-100' : 'text-gray-500'">
+                    Session Deductions
+                </p>
+                <p class="mt-2 text-lg font-semibold" :class="activeTab === 'deductions' ? 'text-white' : 'text-gray-900'">
+                    Meeting-wise deduction log
                 </p>
             </button>
         </div>
@@ -185,71 +212,8 @@
         @include('admin.reports.partials.data')
     </div>
     
-    <!-- Attendance Modal -->
-    <div x-show="attendanceModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40">
-        <div class="bg-white rounded-xl shadow-lg w-full max-w-3xl max-h-[80vh] overflow-hidden flex flex-col">
-            <div class="flex items-center justify-between px-5 py-3 border-b">
-                <div>
-                    <h3 class="text-sm font-semibold text-gray-900">Meeting Attendance</h3>
-                    <p class="text-xs text-gray-500">Instant view of participants for the selected session.</p>
-                </div>
-                <button type="button" @click="attendanceModalOpen = false" class="text-gray-400 hover:text-gray-600">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
 
-            <div class="flex-1 overflow-y-auto">
-                @foreach($meetings as $meeting)
-                    <div x-show="attendanceMeetingId === {{ $meeting->id }}" class="p-4 space-y-3">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <p class="text-sm font-semibold text-gray-800">{{ $meeting->topic }}</p>
-                                <p class="text-xs text-gray-500">{{ optional($meeting->start_time)->format('d M Y, h:i A') }}</p>
-                            </div>
-                            <span class="inline-flex items-center px-3 py-1 rounded-full bg-gray-100 text-xs text-gray-700">{{ $meeting->attendances_count }} attendees</span>
-                        </div>
 
-                        <div class="mt-3 overflow-x-auto">
-                            <table class="min-w-full text-xs">
-                                <thead class="bg-gray-50">
-                                    <tr>
-                                        <th class="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 uppercase">Student</th>
-                                        <th class="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 uppercase">Email</th>
-                                        <th class="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 uppercase">Join Time</th>
-                                        <th class="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 uppercase">Leave Time</th>
-                                        <th class="px-3 py-2 text-right text-[11px] font-semibold text-gray-500 uppercase">Duration (mins)</th>
-                                        <th class="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 uppercase">Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-gray-100">
-                                    @forelse($meeting->attendances as $attendance)
-                                        <tr class="hover:bg-gray-50">
-                                            <td class="px-3 py-2">{{ optional($attendance->user)->name }}</td>
-                                            <td class="px-3 py-2">{{ optional($attendance->user)->email }}</td>
-                                            <td class="px-3 py-2 text-[11px]">{{ optional($attendance->join_time)->format('Y-m-d H:i') }}</td>
-                                            <td class="px-3 py-2 text-[11px]">{{ optional($attendance->leave_time)->format('Y-m-d H:i') }}</td>
-                                            <td class="px-3 py-2 text-right text-[11px]">{{ $attendance->duration }}</td>
-                                            <td class="px-3 py-2 text-[11px]">{{ ucfirst($attendance->status) }}</td>
-                                        </tr>
-                                    @empty
-                                        <tr>
-                                            <td colspan="6" class="px-3 py-4 text-center text-xs text-gray-500">No attendance records for this meeting.</td>
-                                        </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
-
-            <div class="px-5 py-3 border-t bg-gray-50 flex justify-end">
-                <button type="button" @click="attendanceModalOpen = false" class="inline-flex items-center px-4 py-2 border border-gray-300 text-gray-700 hover:bg-white rounded-lg text-xs font-semibold transition">
-                    Close
-                </button>
-            </div>
-        </div>
-    </div>
 </div>
 @endsection
 
@@ -264,6 +228,8 @@
             activeTab: 'subscriptions',
             attendanceModalOpen: false,
             attendanceMeetingId: null,
+            deductionsModalOpen: false,
+            deductionsMeetingId: null,
             isLoading: false,
             errorMessage: '',
             memoizedHtml: '',
@@ -389,6 +355,81 @@
                     this.isLoading = false;
                 }
             },
+        }));
+
+        Alpine.data('tableSorter', () => ({
+            sortStates: {},
+            
+            sortTable(tableId, columnIndex, isNumeric = false) {
+                const table = document.getElementById(tableId);
+                if (!table) return;
+                
+                const tbody = table.querySelector('tbody');
+                if (!tbody) return;
+                
+                const rows = Array.from(tbody.querySelectorAll('tr'));
+                if (rows.length === 0) return;
+                
+                // Check if first row is an empty message row
+                if (rows.length === 1 && rows[0].querySelector('td[colspan]')) {
+                    return; // Don't sort empty table message
+                }
+                
+                // Toggle sort direction
+                const stateKey = `${tableId}-${columnIndex}`;
+                const currentDirection = this.sortStates[stateKey] || 'asc';
+                const newDirection = currentDirection === 'asc' ? 'desc' : 'asc';
+                this.sortStates[stateKey] = newDirection;
+                
+                // Sort rows
+                rows.sort((a, b) => {
+                    const cellA = a.cells[columnIndex];
+                    const cellB = b.cells[columnIndex];
+                    
+                    if (!cellA || !cellB) return 0;
+                    
+                    // Get sort value from data attribute or text content
+                    let valA = cellA.getAttribute('data-sort-value') || cellA.textContent.trim();
+                    let valB = cellB.getAttribute('data-sort-value') || cellB.textContent.trim();
+                    
+                    // Clean up values
+                    valA = valA.replace(/^[₹#\s]+/, '').replace(/,/g, '');
+                    valB = valB.replace(/^[₹#\s]+/, '').replace(/,/g, '');
+                    
+                    // Handle numeric sorting
+                    if (isNumeric || (!isNaN(parseFloat(valA)) && !isNaN(parseFloat(valB)))) {
+                        const numA = parseFloat(valA) || 0;
+                        const numB = parseFloat(valB) || 0;
+                        return newDirection === 'asc' ? numA - numB : numB - numA;
+                    }
+                    
+                    // String comparison
+                    const comparison = valA.toLowerCase().localeCompare(valB.toLowerCase());
+                    return newDirection === 'asc' ? comparison : -comparison;
+                });
+                
+                // Re-append rows in sorted order
+                rows.forEach(row => tbody.appendChild(row));
+                
+                // Visual feedback - update header icons
+                const headers = table.querySelectorAll('thead th');
+                headers.forEach((th, idx) => {
+                    const icon = th.querySelector('.sort-icon');
+                    if (icon) {
+                        // Reset all to default inactive state
+                        icon.textContent = '↕';
+                        icon.classList.remove('text-red-600');
+                        icon.classList.add('text-gray-400');
+                        
+                        if (idx === columnIndex) {
+                            // Set active state
+                            icon.textContent = newDirection === 'asc' ? '↑' : '↓';
+                            icon.classList.remove('text-gray-400');
+                            icon.classList.add('text-red-600');
+                        }
+                    }
+                });
+            }
         }));
     });
 </script>

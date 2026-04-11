@@ -24,119 +24,107 @@
     @endphp
 
     <!-- Plans Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto">
         @forelse($plans as $plan)
             @php
                 $requestStatus = $planRequests[$plan->id] ?? null;
                 $isActive = $activePlanId === $plan->id;
             @endphp
             
-            <div class="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-xl transition-shadow duration-300 {{ $isActive ? 'border-2 border-green-500' : ($requestStatus === 'pending' ? 'border-2 border-yellow-400' : '') }}">
-                <!-- Plan Header -->
-                <div class="bg-gradient-to-r from-red-50 to-white p-6 border-b">
-                    <div class="flex items-center justify-between mb-2">
-                        <h3 class="text-2xl font-bold text-gray-900">{{ $plan->name }}</h3>
+            <div class="group relative bg-white rounded-2xl shadow-sm hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 border border-gray-100 hover:border-red-100 overflow-hidden flex flex-col {{ $isActive ? 'ring-2 ring-green-500 ring-offset-2' : '' }}">
+                
+                {{-- Decorative Top Line --}}
+                <div class="h-1 w-full bg-gradient-to-r from-red-500 via-orange-400 to-red-500 opacity-80 group-hover:opacity-100 transition-opacity"></div>
+
+                <!-- Card Header -->
+                <div class="px-5 py-4 flex justify-between items-start bg-white relative">
+                    <div>
                         @if($isActive)
-                            <span class="px-3 py-1 bg-green-100 text-green-800 text-xs font-bold rounded-full">
-                                <i class="fas fa-check-circle mr-1"></i> ACTIVE
+                            <span class="inline-block px-2 py-0.5 rounded-md bg-green-100 text-green-700 text-[10px] font-bold tracking-wider mb-1">
+                                ACTIVE PLAN
                             </span>
                         @elseif($requestStatus === 'pending')
-                            <span class="px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-bold rounded-full">
-                                <i class="fas fa-clock mr-1"></i> REQUESTED
+                            <span class="inline-block px-2 py-0.5 rounded-md bg-yellow-100 text-yellow-700 text-[10px] font-bold tracking-wider mb-1">
+                                PENDING
                             </span>
-                        @elseif($requestStatus === 'approved')
-                            <span class="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-bold rounded-full">
-                                <i class="fas fa-thumbs-up mr-1"></i> APPROVED
-                            </span>
+                        @endif
+                        <h3 class="text-xl font-black text-gray-900 leading-tight group-hover:text-red-600 transition-colors">
+                            @if(config('app.demo_mode')) Yoga Class Plan #{{ $plan->id }} @else {{ $plan->name }} @endif
+                        </h3>
+                        @if($plan->description)
+                            <p class="text-[11px] text-gray-500 mt-1 line-clamp-2">
+                                @if(config('app.demo_mode')) Professional yoga instruction for all levels. @else {{ $plan->description }} @endif
+                            </p>
                         @endif
                     </div>
                     
-                    @if($plan->description)
-                        <p class="text-sm text-gray-600">{{ $plan->description }}</p>
-                    @endif
-                </div>
-
-                <!-- Price -->
-                <div class="p-6 text-center bg-gradient-to-b from-white to-red-50">
-                    <div class="mb-2">
-                        <span class="text-5xl font-bold text-red-600">₹{{ number_format($plan->price) }}</span>
-                    </div>
-                    <p class="text-sm text-gray-500">One-time payment</p>
-                </div>
-
-                <!-- Features -->
-                <div class="p-6 space-y-3">
-                    <div class="flex items-center space-x-3">
-                        <div class="flex-shrink-0 w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                            <i class="fas fa-check text-green-600"></i>
-                        </div>
-                        <span class="text-gray-700"><strong>{{ $plan->sessions }}</strong> Yoga Sessions</span>
-                    </div>
-                    
-                    <div class="flex items-center space-x-3">
-                        <div class="flex-shrink-0 w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                            <i class="fas fa-calendar text-blue-600"></i>
-                        </div>
-                        <span class="text-gray-700">Valid for <strong>{{ $plan->validity_days }} days</strong></span>
-                    </div>
-                    
-                    <div class="flex items-center space-x-3">
-                        <div class="flex-shrink-0 w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
-                            <i class="fas fa-video text-purple-600"></i>
-                        </div>
-                        <span class="text-gray-700">Live Zoom Classes</span>
-                    </div>
-                    
-                    <div class="flex items-center space-x-3">
-                        <div class="flex-shrink-0 w-8 h-8 bg-yellow-100 rounded-full flex items-center justify-center">
-                            <i class="fas fa-user-graduate text-yellow-600"></i>
-                        </div>
-                        <span class="text-gray-700">Expert Guidance</span>
-                    </div>
-                    
-                    <div class="flex items-center space-x-3">
-                        <div class="flex-shrink-0 w-8 h-8 bg-pink-100 rounded-full flex items-center justify-center">
-                            <i class="fas fa-certificate text-pink-600"></i>
-                        </div>
-                        <span class="text-gray-700">Personalized Attention</span>
+                    <!-- Icon Placeholder (Optional) -->
+                    <div class="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center group-hover:bg-red-100 transition-colors">
+                        <i class="fas fa-spa text-red-500 text-sm"></i>
                     </div>
                 </div>
 
-                <!-- Action Button -->
-                <div class="p-6 bg-gray-50 border-t">
-                    @if($isActive)
-                        <button disabled class="w-full px-6 py-3 bg-green-600 text-white rounded-lg font-medium cursor-not-allowed flex items-center justify-center shadow-lg">
-                            <i class="fas fa-check-circle mr-2"></i>
-                            Active Plan
+                <!-- Split Content: Features & Price -->
+                <div class="flex-1 grid grid-cols-2 divide-x divide-red-50/50 border-t border-gray-100">
+                    
+                    <!-- LEFT: Features -->
+                    <div class="px-3 py-2 space-y-1 flex flex-col justify-center bg-white">
+                        <div class="flex items-center gap-2">
+                            <span class="flex-shrink-0 w-4 h-4 rounded-full bg-green-50 text-green-600 flex items-center justify-center text-[9px]">
+                                <i class="fas fa-check"></i>
+                            </span>
+                            <span class="text-xs font-extrabold text-green-700">{{ $plan->sessions }} Sessions</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                             <span class="flex-shrink-0 w-4 h-4 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-[9px]">
+                                <i class="fas fa-calendar-alt"></i>
+                            </span>
+                            <span class="text-xs font-extrabold text-blue-700">@if(config('app.demo_mode')) *** @else {{ $plan->validity_days }} @endif Days</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                             <span class="flex-shrink-0 w-4 h-4 rounded-full bg-purple-50 text-purple-600 flex items-center justify-center text-[9px]">
+                                <i class="fas fa-video"></i>
+                            </span>
+                            <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wide">Live Classes</span>
+                        </div>
+                         <div class="flex items-center gap-2">
+                             <span class="flex-shrink-0 w-4 h-4 rounded-full bg-yellow-50 text-yellow-600 flex items-center justify-center text-[9px]">
+                                <i class="fas fa-user-graduate"></i>
+                            </span>
+                            <span class="text-[10px] font-bold text-yellow-700 uppercase tracking-wide">Expert Guide</span>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT: Price -->
+                    <div class="px-2 py-2 flex flex-col items-center justify-center text-center bg-gradient-to-br from-white to-red-50/30">
+                        <span class="text-2xl font-black text-red-600 tracking-tighter drop-shadow-sm">
+                            @if(config('app.demo_mode')) ***** @else ₹{{ number_format($plan->price) }} @endif
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Footer: Action Button -->
+                <div class="p-4 bg-white border-t border-gray-100 mt-auto">
+                     @if($isActive)
+                        <button disabled class="w-full py-2.5 rounded-xl bg-gray-100 text-gray-500 font-bold text-xs cursor-not-allowed shadow-inner flex items-center justify-center gap-2">
+                             <i class="fas fa-check-circle"></i>
+                             Current Plan
                         </button>
-                        <p class="text-xs text-green-600 text-center mt-2 font-medium">
-                            <i class="fas fa-info-circle mr-1"></i>
-                            This is your current active plan
-                        </p>
                     @elseif($requestStatus === 'pending')
-                        <button disabled class="w-full px-6 py-3 bg-yellow-400 text-yellow-900 rounded-lg font-medium cursor-not-allowed flex items-center justify-center">
-                            <i class="fas fa-clock mr-2"></i>
-                            Request Sent - Pending
+                         <button disabled class="w-full py-2.5 rounded-xl bg-yellow-50 text-yellow-600 font-bold text-xs cursor-not-allowed border border-yellow-100 flex items-center justify-center gap-2">
+                             <i class="fas fa-clock"></i>
+                             Request Pending
                         </button>
-                        <p class="text-xs text-gray-500 text-center mt-2">
-                            Admin will contact you soon
-                        </p>
                     @elseif($requestStatus === 'approved')
-                        <button disabled class="w-full px-6 py-3 bg-blue-500 text-white rounded-lg font-medium cursor-not-allowed flex items-center justify-center">
-                            <i class="fas fa-thumbs-up mr-2"></i>
-                            Request Approved
+                         <button disabled class="w-full py-2.5 rounded-xl bg-blue-50 text-blue-600 font-bold text-xs cursor-not-allowed border border-blue-100 flex items-center justify-center gap-2">
+                             <i class="fas fa-thumbs-up"></i>
+                             Approved
                         </button>
-                        <p class="text-xs text-gray-500 text-center mt-2">
-                            Contact admin to complete payment
-                        </p>
                     @elseif($requestStatus === 'rejected')
-                        <button disabled class="w-full px-6 py-3 bg-red-500 text-white rounded-lg font-medium cursor-not-allowed flex items-center justify-center">
-                            <i class="fas fa-times-circle mr-2"></i>
-                            Request Rejected
+                         <button disabled class="w-full py-2.5 rounded-xl bg-red-50 text-red-600 font-bold text-xs cursor-not-allowed border border-red-100 flex items-center justify-center gap-2">
+                             <i class="fas fa-times"></i>
+                             Rejected
                         </button>
-                        <p class="text-xs text-gray-500 text-center mt-2">
-                            Contact admin for more information
-                        </p>
                     @else
                         @php
                             $isFreeTrialPlan = (int) config('plans.free_trial_plan_id') === $plan->id;
@@ -144,34 +132,29 @@
                         @endphp
 
                         @if($isFreeTrialPlan)
-                            <button type="button"
-                                    onclick="window.dispatchEvent(new CustomEvent('open-trial-modal'))"
-                                    class="w-full px-6 py-3 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition flex items-center justify-center">
-                                <i class="fas fa-spa mr-2"></i>
-                                Activate for Free
+                            <button type="button" onclick="window.dispatchEvent(new CustomEvent('open-trial-modal'))"
+                                class="w-full py-2.5 rounded-xl bg-gradient-to-r from-gray-900 to-gray-800 text-white font-bold text-xs hover:shadow-lg hover:from-black hover:to-gray-900 transition-all transform active:scale-95 flex items-center justify-center gap-2">
+                                <i class="fas fa-bolt text-yellow-400"></i> Free Trial
                             </button>
                         @elseif($isPaidTrialPlan)
-                            <button type="button"
-                                    onclick="window.dispatchEvent(new CustomEvent('open-paid-trial-modal'))"
-                                    class="w-full px-6 py-3 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition flex items-center justify-center">
-                                <i class="fas fa-spa mr-2"></i>
-                                Pay & Activate Trial
+                             <button type="button" onclick="window.dispatchEvent(new CustomEvent('open-paid-trial-modal'))"
+                                class="w-full py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 text-white font-bold text-xs hover:shadow-lg hover:from-red-700 hover:to-red-600 transition-all transform active:scale-95 flex items-center justify-center gap-2">
+                                <i class="fas fa-star text-yellow-200"></i> Start Trial
                             </button>
                         @else
-                            <button onclick="openRequestModal({{ $plan->id }}, '{{ $plan->name }}', {{ $plan->price }})" 
-                                    class="w-full px-6 py-3 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition flex items-center justify-center">
-                                <i class="fas fa-shopping-cart mr-2"></i>
-                                Buy Now
+                            <button onclick="openRequestModal({{ $plan->id }}, '{{ config('app.demo_mode') ? 'Standard Plan' : $plan->name }}', '{{ config('app.demo_mode') ? '*****' : $plan->price }}')" 
+                                class="w-full py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 text-white font-bold text-xs hover:shadow-lg hover:from-red-700 hover:to-red-600 transition-all transform active:scale-95 flex items-center justify-center gap-2 group-hover:animate-pulse-slow">
+                                <span>Buy Now</span> <i class="fas fa-arrow-right text-[10px] opacity-70 group-hover:translate-x-1 transition-transform"></i>
                             </button>
                         @endif
                     @endif
                 </div>
             </div>
         @empty
-            <div class="col-span-3 bg-white rounded-lg shadow-md p-12 text-center">
-                <i class="fas fa-box-open text-gray-300 text-6xl mb-4"></i>
-                <h3 class="text-xl font-bold text-gray-900 mb-2">No Plans Available</h3>
-                <p class="text-gray-500">Please check back later for available plans</p>
+            <div class="col-span-3 bg-white rounded-lg shadow-md p-8 text-center">
+                <i class="fas fa-box-open text-gray-300 text-4xl mb-3"></i>
+                <h3 class="text-lg font-bold text-gray-900 mb-1">No Plans Available</h3>
+                <p class="text-sm text-gray-500">Please check back later.</p>
             </div>
         @endforelse
     </div>
@@ -286,7 +269,7 @@
     function openRequestModal(planId, planName, planPrice) {
         document.getElementById('requestModal').classList.remove('hidden');
         document.getElementById('modalPlanName').textContent = planName;
-        document.getElementById('modalPlanPrice').textContent = '₹' + planPrice.toLocaleString();
+        document.getElementById('modalPlanPrice').textContent = planPrice === '*****' ? '*****' : '₹' + Number(planPrice).toLocaleString();
         document.getElementById('requestForm').action = planRequestRouteTemplate.replace('__PLAN_ID__', planId);
     }
 
@@ -311,7 +294,7 @@
 
     @if(request('trial') === 'paid' && $paidTrialPlan)
     window.addEventListener('load', function() {
-        openRequestModal({{ $paidTrialPlan->id }}, @json($paidTrialPlan->name), {{ $paidTrialPlan->price }});
+        openRequestModal({{ $paidTrialPlan->id }}, @json($paidTrialPlan->name), '{{ config('app.demo_mode') ? '*****' : $paidTrialPlan->price }}');
     });
     @endif
 </script>

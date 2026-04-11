@@ -70,6 +70,43 @@
         </table>
     </div>
     <div class="bg-gray-50 px-6 py-4 border-t border-gray-200">
-        {{ $logs->links() }}
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+            {{-- Page Info --}}
+            <div class="text-sm text-gray-600">
+                @if(method_exists($logs, 'total'))
+                    Showing {{ $logs->firstItem() ?? 0 }} to {{ $logs->lastItem() ?? 0 }} of {{ $logs->total() }} entries
+                @else
+                    Showing all {{ $logs->count() }} entries
+                @endif
+            </div>
+            
+            {{-- Per Page Selector --}}
+            <div class="flex items-center gap-2">
+                <label class="text-sm text-gray-600">Show:</label>
+                <select id="perPageSelector" onchange="changePerPage(this.value)" 
+                    class="rounded-md border-gray-300 shadow-sm focus:border-rose-500 focus:ring focus:ring-rose-200 text-sm py-1">
+                    @foreach([10, 30, 50, 100, 200, 500, 1000, 'all'] as $option)
+                        <option value="{{ $option }}" {{ ($perPage ?? 50) == $option ? 'selected' : '' }}>
+                            {{ $option === 'all' ? 'All' : $option }}
+                        </option>
+                    @endforeach
+                </select>
+                <span class="text-sm text-gray-500">per page</span>
+            </div>
+            
+            {{-- Pagination Links --}}
+            <div>
+                {{ $logs->appends(['per_page' => $perPage ?? 50])->links() }}
+            </div>
+        </div>
     </div>
 </div>
+
+<script>
+function changePerPage(value) {
+    const currentUrl = new URL(window.location.href);
+    currentUrl.searchParams.set('per_page', value);
+    currentUrl.searchParams.set('page', '1'); // Reset to first page
+    window.location.href = currentUrl.toString();
+}
+</script>

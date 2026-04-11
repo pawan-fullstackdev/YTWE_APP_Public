@@ -19,6 +19,10 @@
     </div>
 
     @php
+        // Use UTC for database comparisons since start_time is stored in UTC
+        $nowUtc = now()->setTimezone('UTC');
+        $todayUtc = now()->setTimezone('UTC')->startOfDay();
+        
         // Business Metrics
         $totalUsers = \App\Models\User::where('role', 'user')->count();
         $activeSubscriptions = \App\Models\Subscription::where('status', 'active')
@@ -34,10 +38,10 @@
             
         $pendingRequests = \App\Models\PlanRequest::where('status', 'pending')->count();
         
-        // Zoom Meetings
+        // Zoom Meetings - use UTC for database comparisons
         $totalMeetings = \App\Models\ZoomMeeting::count();
-        $upcomingMeetings = \App\Models\ZoomMeeting::where('start_time', '>', now())->count();
-        $todayMeetings = \App\Models\ZoomMeeting::whereDate('start_time', today())->count();
+        $upcomingMeetings = \App\Models\ZoomMeeting::where('start_time', '>', $nowUtc)->count();
+        $todayMeetings = \App\Models\ZoomMeeting::whereDate('start_time', $todayUtc->toDateString())->count();
         
         // Today's Activity
         $todayAttendance = \App\Models\MeetingAttendance::where('status', 'joined')
@@ -100,13 +104,13 @@
             ]);
         }
         
-        // Recent Meetings with Attendance
+        // Recent Meetings with Attendance - use $nowUtc for proper comparison
         $recentMeetingsWithAttendance = \App\Models\ZoomMeeting::withCount([
             'attendances as attended_count' => function($q) {
                 $q->where('status', 'joined');
             }
         ])
-        ->where('start_time', '<', now())
+        ->where('start_time', '<', $nowUtc)
         ->orderBy('start_time', 'desc')
         ->take(5)
         ->get();
@@ -259,7 +263,8 @@
             </div>
             <div class="space-y-3">
                 @php
-                    $upcomingZoomMeetings = \App\Models\ZoomMeeting::where('start_time', '>', now())
+                    // Use UTC for database comparison (start_time is stored in UTC)
+                    $upcomingZoomMeetings = \App\Models\ZoomMeeting::where('start_time', '>', now()->setTimezone('UTC'))
                         ->orderBy('start_time')
                         ->take(4)
                         ->get();
@@ -363,9 +368,9 @@
                 @forelse($planRequests as $request)
                     <div class="flex items-center justify-between gap-4 p-3 border-l-4 border-orange-500 bg-gray-50 rounded hover:bg-gray-100 transition">
                         <div class="flex-1 min-w-0">
-                            <p class="font-medium text-gray-800 truncate text-sm">{{ $request->user->name }}</p>
-                            <p class="text-xs text-gray-600 truncate">{{ optional($request->plan)->name ?? 'Plan #' . $request->plan_id }}</p>
-                            <p class="text-xs text-gray-400 mt-1">{{ $request->created_at->diffForHumans() }}</p>
+                            <p class="font-medium text-gray-800 truncate text-sm">{{ optional($request->user)->name ?? 'Deleted User' }}</p>
+                            <p class="text-xs text-gray-600 truncate">{{ optional($request->plan)->name ?? 'Plan #' . ($request->plan_id ?? '0') }}</p>
+                            <p class="text-xs text-gray-400 mt-1">{{ optional($request->created_at)->diffForHumans() ?? 'Recently' }}</p>
                         </div>
                         <div class="flex gap-2">
                             <button type="button"
@@ -411,9 +416,9 @@
                 @forelse($recentSubscriptions as $subscription)
                     <div class="flex items-center justify-between p-3 border-l-4 border-green-500 bg-gray-50 rounded hover:bg-gray-100 transition">
                         <div class="flex-1">
-                            <p class="font-medium text-gray-800 text-sm">{{ $subscription->user->name }}</p>
-                            <p class="text-xs text-gray-600">{{ $subscription->plan->name }}</p>
-                            <p class="text-xs text-gray-400 mt-1">{{ $subscription->created_at->diffForHumans() }}</p>
+                            <p class="font-medium text-gray-800 text-sm">{{ optional($subscription->user)->name ?? 'Deleted User' }}</p>
+                            <p class="text-xs text-gray-600">{{ optional($subscription->plan)->name ?? 'Plan #' . ($subscription->plan_id ?? '0') }}</p>
+                            <p class="text-xs text-gray-400 mt-1">{{ optional($subscription->created_at)->diffForHumans() ?? 'Recently' }}</p>
                         </div>
                         <div class="text-right">
                             <span class="bg-green-100 text-green-800 text-xs font-semibold px-2 py-1 rounded-full">

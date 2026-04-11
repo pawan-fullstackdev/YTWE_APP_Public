@@ -34,7 +34,22 @@
     </div>
 
     {{-- Stats Row --}}
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+        {{-- Streak (New) --}}
+        <div class="bg-white rounded-lg shadow-sm p-4 border-l-4 border-purple-500">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-xs font-bold text-gray-500 uppercase tracking-wide">Current Streak</p>
+                    <div class="mt-2 flex items-baseline gap-1">
+                        <span class="text-2xl font-bold text-gray-900">{{ Auth::user()->current_streak ?? 0 }}</span>
+                        <span class="text-sm text-gray-400">days</span>
+                    </div>
+                </div>
+                <div class="p-2 bg-purple-50 rounded-lg">
+                    <i class="fas fa-fire text-purple-500"></i>
+                </div>
+            </div>
+        </div>
         {{-- Sessions Left --}}
         <div class="bg-white rounded-lg shadow-sm p-4 border-l-4 border-red-500">
             <div class="flex justify-between items-start">
@@ -44,9 +59,13 @@
                         <span class="text-2xl font-bold text-gray-900">
                             {{ $activeSubscription ? $activeSubscription->remaining_sessions : 0 }}
                         </span>
-                        <span class="text-sm text-gray-400">
-                            / {{ $activeSubscription ? $activeSubscription->plan->sessions : '-' }}
-                        </span>
+                        @if($activeSubscription)
+                         <span class="text-sm text-gray-400">
+                             / {{ $activeSubscription->remaining_sessions + ($activeSubscription->sessions_used ?? 0) }}
+                         </span>
+                        @else
+                         <span class="text-xs text-gray-400">-</span>
+                        @endif
                     </div>
                 </div>
                 <div class="p-2 bg-red-50 rounded-lg">
@@ -93,7 +112,7 @@
                     <p class="text-xs font-bold text-gray-500 uppercase tracking-wide">Valid Until</p>
                     <div class="mt-2">
                         <span class="text-lg font-bold text-gray-900">
-                            {{ $activeSubscription ? \Carbon\Carbon::parse($activeSubscription->valid_until)->format('d M \'y') : '-' }}
+                            {{ $activeSubscription ? \Carbon\Carbon::parse($activeSubscription->valid_until)->timezone('Asia/Kolkata')->format('d M \'y') : '-' }}
                         </span>
                     </div>
                 </div>
@@ -109,6 +128,7 @@
         {{-- Left Column (Main Content) --}}
         <div class="lg:col-span-2 space-y-6">
             
+            @unless(config('app.demo_mode'))
             {{-- Upcoming Sessions --}}
             <div class="bg-white rounded-lg shadow-sm border-t-4 border-red-500">
                 <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
@@ -126,16 +146,37 @@
                                 </div>
                             </div>
                             <div class="flex-1 min-w-0">
-                                <p class="text-sm font-semibold text-gray-900 truncate">{{ $meeting->topic }}</p>
+                                <p class="text-sm font-semibold text-gray-900 truncate">{{ $meeting->topic ?? 'Yoga Session' }}</p>
                                 <p class="text-xs text-gray-500 mt-1">
                                     <i class="far fa-calendar mr-1"></i>
-                                    {{ $meeting->start_time->format('M d, Y') }} at {{ $meeting->start_time->format('h:i A') }}
+                                    {{ optional($meeting->start_time)->timezone('Asia/Kolkata')->format('M d, Y') ?? 'N/A' }} at {{ optional($meeting->start_time)->timezone('Asia/Kolkata')->format('h:i A') ?? 'N/A' }}
                                 </p>
                             </div>
-                            @if($meeting->start_time->diffInMinutes(now()) <= 15 && $meeting->start_time->isFuture())
-                                <a href="{{ $meeting->join_url }}" target="_blank" 
+                            {{-- Logic: Show if (Start - 15min) <= Now < End --}}
+                            @php
+                                $startTime = $meeting->start_time;
+                                $endTime = $startTime->copy()->addMinutes($meeting->duration);
+                                $windowStart = $startTime->copy()->subMinutes(15);
+                                $showJoinButton = $windowStart->lte(now()) && $endTime->gt(now());
+                            @endphp
+
+                            @if($showJoinButton)
+                                @php
+                                    $joinUrl = $meeting->join_url;
+                                    // Append password if it exists and is not already in the URL
+                                    if (!empty($meeting->password) && !str_contains($joinUrl, 'pwd=')) {
+                                        $joinUrl .= (str_contains($joinUrl, '?') ? '&' : '?') . 'pwd=' . $meeting->password;
+                                    }
+                                    
+                                    // Button Text Logic
+                                    $btnText = 'Join';
+                                    if ($startTime->isPast()) {
+                                        $btnText = 'Join (In Progress)';
+                                    }
+                                @endphp
+                                <a href="{{ $joinUrl }}" target="_blank" 
                                    class="px-4 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700 transition">
-                                    Join
+                                    {{ $btnText }}
                                 </a>
                             @endif
                         </div>
@@ -150,7 +191,9 @@
                     @endforelse
                 </div>
             </div>
+            @endunless
 
+            @unless(config('app.demo_mode'))
             {{-- Recent Recordings (Preserved Logic) --}}
             <div class="bg-white rounded-lg shadow-sm border-t-4 border-red-500">
                 <div class="px-6 py-4 border-b border-gray-100">
@@ -168,10 +211,10 @@
                                         <i class="fas fa-play text-red-500 text-sm"></i>
                                     </div>
                                     <div class="flex-1 min-w-0">
-                                        <h3 class="text-sm font-bold text-gray-900 truncate">{{ $recording->topic ?? $recording->meeting->topic }}</h3>
+                                        <h3 class="text-sm font-bold text-gray-900 truncate">{{ $recording->topic ?? optional($recording->meeting)->topic ?? 'Recording' }}</h3>
                                         <div class="flex items-center gap-3 mt-1 text-xs text-gray-500">
-                                            <span><i class="far fa-calendar mr-1"></i> {{ $recording->recorded_at->format('M d') }}</span>
-                                            <span><i class="far fa-clock mr-1"></i> {{ $recording->recorded_at->format('h:i A') }}</span>
+                                            <span><i class="far fa-calendar mr-1"></i> {{ optional($recording->recorded_at)->timezone('Asia/Kolkata')->format('M d') ?? 'N/A' }}</span>
+                                            <span><i class="far fa-clock mr-1"></i> {{ optional($recording->recorded_at)->timezone('Asia/Kolkata')->format('h:i A') ?? 'N/A' }}</span>
                                         </div>
                                         @if($recording->user_has_access && $recording->access_expires_at)
                                             <div class="mt-2">
@@ -208,11 +251,12 @@
                         </div>
                     @empty
                         <div class="text-center py-8">
-                            <p class="text-gray-500 text-sm">No recordings available from the last 48 hours.</p>
+                            <p class="text-gray-500 text-sm">No recordings available from the last 24 hours.</p>
                         </div>
                     @endforelse
                 </div>
             </div>
+            @endunless
 
         </div>
 
@@ -228,35 +272,32 @@
                 </div>
                 <div class="p-6 space-y-3">
                     <div class="flex justify-between items-center text-sm">
-                        <span class="text-gray-600">Mon - Fri (Morning)</span>
-                        <span class="font-bold text-gray-900">6:00 AM</span>
+                        <span class="text-gray-600">Mon, Wed, Fri</span>
+                        <span class="font-bold text-gray-900">6:00 AM & 6:00 PM</span>
                     </div>
                     <div class="flex justify-between items-center text-sm">
-                        <span class="text-gray-600">Mon - Fri (Evening)</span>
-                        <span class="font-bold text-gray-900">6:00 PM</span>
+                        <span class="text-gray-600">Tue, Thu</span>
+                        <span class="font-bold text-gray-900">6:00 AM & 9:00 AM</span>
                     </div>
                     <div class="flex justify-between items-center text-sm">
-                        <span class="text-gray-600">Weekends</span>
+                        <span class="text-gray-600">Sat, Sun</span>
                         <span class="font-bold text-gray-900">7:00 AM</span>
                     </div>
                 </div>
             </div>
 
-            {{-- A Message from Founder --}}
-            <div class="bg-white rounded-lg shadow-sm border-t-4 border-purple-500">
+            {{-- A Serene Yoga Center --}}
+            <div class="bg-white rounded-lg shadow-sm border-t-4 border-purple-500 overflow-hidden">
                 <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-3">
-                    <i class="fas fa-video text-purple-500"></i>
-                    <span class="text-lg font-semibold text-purple-800">A Message from Founder</span>
+                    <i class="fas fa-om text-purple-500"></i>
+                    <span class="text-lg font-semibold text-purple-800">Experience Serenity</span>
                 </div>
-                <div class="p-0">
-                    <div class="relative aspect-video bg-black">
-                        <video 
-                            controls 
-                            class="absolute inset-0 w-full h-full object-cover"
-                            poster="{{ asset('storage/founder_message_thumb.jpg') }}">
-                            <source src="{{ asset('storage/founder_message.mp4') }}" type="video/mp4">
-                            Your browser does not support the video tag.
-                        </video>
+                <div class="p-0 relative group">
+                    <img src="{{ asset('storage/founder_message_thumb.jpg') }}" 
+                         alt="Serene Yoga Center" 
+                         class="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-110">
+                    <div class="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                         <p class="text-xs font-medium">Join us for a journey within</p>
                     </div>
                 </div>
             </div>

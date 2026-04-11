@@ -11,10 +11,29 @@ class PlanController extends Controller
     /**
      * Display a listing of plans.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $plans = Plan::latest()->paginate(10);
-        return view('admin.plans.index', compact('plans'));
+        $query = Plan::query();
+
+        // Sorting
+        $sortColumn = $request->input('sort', 'name');
+        $sortDirection = $request->input('direction', 'asc');
+        if (!in_array($sortDirection, ['asc', 'desc'], true)) {
+            $sortDirection = 'asc';
+        }
+
+        $sortableColumns = ['name', 'sessions', 'validity_days', 'price'];
+        if (in_array($sortColumn, $sortableColumns)) {
+            $query->orderBy($sortColumn, $sortDirection);
+        } else {
+            $sortColumn = 'name';
+            $sortDirection = 'asc';
+            $query->orderBy('name', 'asc');
+        }
+
+        $plans = $query->paginate(10)->withQueryString();
+
+        return view('admin.plans.index', compact('plans', 'sortColumn', 'sortDirection'));
     }
 
     /**

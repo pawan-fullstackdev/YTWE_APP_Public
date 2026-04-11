@@ -103,8 +103,8 @@ class DashboardController extends Controller
             && ($daysRemaining !== null && $daysRemaining <= 3)
             && (!$latestExtensionRequest || $latestExtensionRequest->status !== 'pending');
         
-        // Get upcoming meetings (next 5)
-        $upcomingMeetings = ZoomMeeting::where('start_time', '>', now())
+        // Get upcoming AND in-progress meetings (end time > now)
+        $upcomingMeetings = ZoomMeeting::whereRaw("DATE_ADD(start_time, INTERVAL duration MINUTE) > ?", [now()->timezone('UTC')])
             ->whereHas('registrants', function($query) use ($user) {
                 $query->where('user_id', $user->id);
             })

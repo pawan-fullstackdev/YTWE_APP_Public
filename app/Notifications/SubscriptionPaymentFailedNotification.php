@@ -3,13 +3,10 @@
 namespace App\Notifications;
 
 use App\Models\Payment;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
-class SubscriptionPaymentFailedNotification extends Notification implements ShouldQueue
+class SubscriptionPaymentFailedNotification extends Notification
 {
-    use Queueable;
 
     public function __construct(private readonly Payment $payment)
     {

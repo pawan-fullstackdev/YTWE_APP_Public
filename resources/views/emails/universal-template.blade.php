@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $subject ?? 'Yoga Time With Prachi' }}</title>
+    <title>{{ $subject ?? config('app.name') }}</title>
     <style>
         body {
             font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -143,9 +143,9 @@
             <!-- HEADER -->
             <div class="email-header" style="text-align:center;">
                 <a href="{{ config('app.url') }}" style="display:inline-block;">
-                    <img src="{{ asset('storage/YTWP-Logo.webp') }}" alt="Yoga Time With Prachi Logo">
+                    <img src="{{ asset('storage/YTWE-Logo.png') }}" alt="{{ config('app.name') }} Logo">
                 </a>
-                <h2 style="text-align:center;">Yoga Time With Prachi</h2>
+                <h2 style="text-align:center;">{{ config('app.name') }}</h2>
             </div>
 
             <!-- CONTENT -->
@@ -182,10 +182,10 @@
 
             <!-- FOOTER -->
             <div class="email-footer" style="text-align:center;">
-                <p>© {{ date('Y') }} Yoga Time With Prachi. All rights reserved.</p>
+                <p>© {{ date('Y') }} {{ config('app.name') }}. All rights reserved.</p>
                 <p>
                     <a href="{{ config('app.url') }}">Visit our website</a> |
-                    <a href="mailto:support@yogatimewithprachi.com">Contact Support</a>
+                    <a href="mailto:{{ config('mail.from.address') }}">Contact Support</a>
                 </p>
             </div>
 

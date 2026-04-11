@@ -80,33 +80,58 @@
                                 <td class="px-6 py-4 text-center">
                                     <div class="flex items-center justify-center space-x-2">
                                         @if(!empty($file['play_url']))
-                                            <button type="button" 
-                                               onclick="openAdminVideoModal('{{ $file['play_url'] }}', '{{ addslashes($meeting->topic) }}', '{{ $file['meeting_password'] ?? '' }}')"
-                                               class="text-red-600 hover:text-red-700 transition" title="Watch Recording">
-                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                                </svg>
-                                            </button>
+                                            @if(config('app.demo_mode'))
+                                                <button type="button" onclick="alert('No API allowed on demo'); return false;" class="text-red-600 opacity-50 cursor-not-allowed" title="Watch Recording">
+                                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                                     </svg>
+                                                 </button>
+                                            @else
+                                                <button type="button" 
+                                                   onclick="openAdminVideoModal('{{ $file['play_url'] }}', '{{ addslashes($meeting->topic) }}', '{{ $file['meeting_password'] ?? '' }}')"
+                                                   class="text-red-600 hover:text-red-700 transition" title="Watch Recording">
+                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                                    </svg>
+                                                </button>
+                                            @endif
                                         @endif
                                         @if(!empty($file['download_url']))
-                                            <a href="{{ $file['download_url'] }}" target="_blank" 
-                                               class="text-gray-700 hover:text-gray-900 transition" title="Download from Zoom">
-                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M8 12l4 4m0 0l4-4m-4 4V4"/>
-                                                </svg>
-                                            </a>
+                                            @if(config('app.demo_mode'))
+                                                <button type="button" onclick="alert('No API allowed on demo'); return false;" class="text-gray-700 opacity-50 cursor-not-allowed" title="Download from Zoom">
+                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M8 12l4 4m0 0l4-4m-4 4V4"/>
+                                                    </svg>
+                                                </button>
+                                            @else
+                                                <a href="{{ $file['download_url'] }}" target="_blank" 
+                                                   class="text-gray-700 hover:text-gray-900 transition" title="Download from Zoom">
+                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M8 12l4 4m0 0l4-4m-4 4V4"/>
+                                                    </svg>
+                                                </a>
+                                            @endif
                                         @endif
                                         @if(!empty($file['id']))
-                                            <form action="{{ route('admin.zoom-recordings.destroy', ['zoomMeeting' => $meeting->id, 'recordingId' => $file['id']]) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete this recording from Zoom? This action cannot be undone.');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="text-red-600 hover:text-red-900 transition" title="Delete Recording">
+                                            @if(config('app.demo_mode'))
+                                                <button type="button" onclick="alert('No API allowed on demo'); return false;" class="text-red-600 opacity-50 cursor-not-allowed" title="Delete Recording">
                                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                                                     </svg>
                                                 </button>
-                                            </form>
+                                            @else
+                                                <form action="{{ route('admin.zoom-recordings.destroy', ['zoomMeeting' => $meeting->id, 'recordingId' => $file['id']]) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete this recording from Zoom? This action cannot be undone.');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="text-red-600 hover:text-red-900 transition" title="Delete Recording">
+                                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                                        </svg>
+                                                    </button>
+                                                </form>
+                                            @endif
                                         @endif
                                     </div>
                                 </td>

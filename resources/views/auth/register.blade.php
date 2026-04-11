@@ -5,11 +5,11 @@
     <!-- Left Side - Registration Form -->
     <div class="w-full md:w-1/2 p-8">
         <div class="text-center mb-8">
-            <img src="https://yogatimewithprachi.com/wp-content/uploads/elementor/thumbs/YTWP-Logo-min-rb0jbqh3h209pmkh8jsuiijia0qxf6nhutedg08ti4.png"
-                 alt="Yoga Time Logo"
-                 class="mx-auto h-20 w-auto">
-            <h2 class="mt-4 text-3xl font-bold text-gray-900">Create your account</h2>
-            <p class="mt-1 text-sm text-gray-600">Fill in the details below to request access.</p>
+            <img src="{{ asset('storage/YTWE-Color-Logo.png') }}"
+                 alt="{{ config('app.name') }} Logo"
+                 class="mx-auto h-24 w-auto">
+            <h2 class="mt-4 text-3xl font-bold text-gray-900">Start Your Wellness Journey</h2>
+            <p class="mt-1 text-sm text-gray-600">Create your account to begin your guided wellbeing journey.</p>
         </div>
 
         @if (session('status'))
@@ -94,7 +94,7 @@
                                value="{{ old('phone') }}"
                                required
                                class="appearance-none rounded-lg relative block w-full px-4 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:z-10 sm:text-sm transition duration-150 ease-in-out @error('phone') border-red-300 @enderror"
-                               placeholder="+91XXXXXXXXXX"
+                               placeholder="Phone number (e.g. +91 98765 43210)"
                                oninput="validatePhoneField(this)">
                         <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
                             <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
@@ -102,7 +102,7 @@
                             </svg>
                         </div>
                     </div>
-                    <p id="phone-validation" class="hidden mt-2 text-sm text-red-600">Include country code (e.g. +91) followed by 7-12 digits.</p>
+                    <p id="phone-validation" class="hidden mt-2 text-sm text-red-600">Enter a valid phone number (optional + and country code).</p>
                     @error('phone')
                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                     @enderror
@@ -173,10 +173,10 @@
     </div>
 
     <!-- Right Side - Image -->
-    <div class="hidden md:block md:w-1/2 bg-cover bg-center" style="background-image: url('https://yogatimewithprachi.com/wp-content/uploads/2025/09/m2o94kfsycun9xlphgwq.webp')">
+    <div class="hidden md:block md:w-1/2 bg-cover bg-center" style="background-image: url('{{ asset('storage/auth-side-image.png') }}')">
         <div class="h-full w-full bg-black bg-opacity-30 flex items-center justify-center p-8">
             <div class="text-white text-center">
-                <h2 class="text-3xl font-bold mb-4">Welcome to Yoga Time</h2>
+                <h2 class="text-3xl font-bold mb-4">Welcome to {{ config('app.name') }}</h2>
                 <p class="text-lg">Find your inner peace and balance with our expert yoga sessions</p>
             </div>
         </div>
@@ -185,8 +185,8 @@
 
 <script>
 (function() {
-    const NAME_REGEX = /^[\p{L}\s.]+$/u;
-    const PHONE_REGEX = /^\+\d{1,3}\d{7,12}$/;
+    const NAME_REGEX = /^[\p{L}\s.-]+$/u;
+    const PHONE_REGEX = /^\+?[\d\s-]{7,15}$/;
 
     function toggleValidation(messageEl, isValid) {
         if (!messageEl) return;

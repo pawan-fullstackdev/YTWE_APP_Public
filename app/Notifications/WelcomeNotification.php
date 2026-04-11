@@ -2,14 +2,11 @@
 
 namespace App\Notifications;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 use Illuminate\Notifications\Messages\MailMessage;
 
-class WelcomeNotification extends Notification implements ShouldQueue
+class WelcomeNotification extends Notification
 {
-    use Queueable;
 
     public function via($notifiable)
     {
@@ -19,11 +16,11 @@ class WelcomeNotification extends Notification implements ShouldQueue
     public function toMail($notifiable)
     {
         return (new MailMessage)
-            ->subject('Welcome to Yoga Time With Prachi')
+            ->subject('Welcome to ' . config('app.name'))
             ->view('emails.universal-template', [
-                'subject' => 'Welcome to Yoga Time With Prachi',
+                'subject' => 'Welcome to ' . config('app.name'),
                 'user' => $notifiable,
-                'content' => 'Welcome to <strong>Yoga Time With Prachi</strong> — we’re thrilled to have you!<br><br>
+                'content' => 'Welcome to <strong>' . config('app.name') . '</strong> — we’re thrilled to have you!<br><br>
                               Explore classes, join live sessions, and start your wellness journey today.',
                 'actionUrl' => route('user.dashboard'),
                 'actionText' => 'Go to Dashboard',

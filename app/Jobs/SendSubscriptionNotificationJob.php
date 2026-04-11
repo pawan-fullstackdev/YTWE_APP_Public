@@ -44,3 +44,4 @@ class SendSubscriptionNotificationJob implements ShouldQueue
         }
     }
 }
+

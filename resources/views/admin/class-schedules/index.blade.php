@@ -32,11 +32,11 @@
                     @foreach($classSchedules as $schedule)
                         <tr class="border-b border-gray-200 hover:bg-gray-50">
                             <td class="py-3 px-6 text-left">
-                                <div class="font-semibold">{{ $schedule->class->name ?? 'N/A' }}</div>
+                                <div class="font-semibold">{{ config('app.demo_mode') ? 'Yoga Session #' . $schedule->id : ($schedule->class->name ?? 'N/A') }}</div>
                                 <div class="text-xs text-gray-500">{{ $schedule->class->level ?? '' }}</div>
                             </td>
                             <td class="py-3 px-6">
-                                {{ $schedule->instructor->name ?? 'N/A' }}
+                                {{ config('app.demo_mode') ? 'Senior Instructor' : ($schedule->instructor->name ?? 'N/A') }}
                             </td>
                             <td class="py-3 px-6 text-center">
                                 <div>{{ $schedule->start_time->format('M d, Y') }}</div>

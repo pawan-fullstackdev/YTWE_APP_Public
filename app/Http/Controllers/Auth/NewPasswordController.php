@@ -15,6 +15,7 @@ use Illuminate\Validation\Rules;
 use Illuminate\View\View;
 use Carbon\Carbon;
 use App\Models\User;
+use App\Helpers\ActivityLogger;
 
 class NewPasswordController extends Controller
 {
@@ -132,6 +133,17 @@ class NewPasswordController extends Controller
 
         // Fire the password reset event
         event(new PasswordReset($user));
+        
+        // Log password reset activity
+        ActivityLogger::log(
+            'auth.password.changed',
+            'Password reset for user: ' . $user->email,
+            User::class,
+            $user->id,
+            null,
+            ['email' => $user->email, 'was_unverified' => $wasUnverified],
+            $user
+        );
 
         if ($wasUnverified) {
             event(new Verified($user));

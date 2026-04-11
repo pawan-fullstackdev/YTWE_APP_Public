@@ -2,78 +2,121 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\ZoomMeeting;
 use App\Models\ZoomMeetingRegistrant;
+use App\Models\User;
+use App\Services\ZoomService;
 use App\Notifications\MeetingInvitationNotification;
-use Illuminate\Support\Facades\Log;
-use Carbon\Carbon;
+use Illuminate\Console\Command;
 
 class SendMeetingInvitations extends Command
 {
-    protected $signature = 'meetings:send-invitations {--hours=48}';
-    protected $description = 'Send invitation emails for upcoming meetings within specified hours';
+    protected $signature = 'meeting:send-invitations {meeting_id} {--add-missing} {--send-emails}';
+    protected $description = 'Add missing users and send invitation emails for a meeting';
 
-    public function handle()
+    public function handle(ZoomService $zoomService)
     {
-        $hours = (int) $this->option('hours');
-        $startTime = now();
-        $endTime = now()->addHours($hours);
+        $meetingId = $this->argument('meeting_id');
+        $meeting = ZoomMeeting::find($meetingId);
 
-        $this->info("🔄 Sending invitations for meetings between {$startTime->format('Y-m-d H:i')} and {$endTime->format('Y-m-d H:i')}");
-
-        // Get upcoming meetings
-        $meetings = ZoomMeeting::whereBetween('start_time', [$startTime, $endTime])
-            ->where('status', 'scheduled')
-            ->with('registrants.user')
-            ->get();
-
-        if ($meetings->isEmpty()) {
-            $this->warn('⚠️ No upcoming meetings found in the specified time range.');
-            return Command::SUCCESS;
+        if (!$meeting) {
+            $this->error("Meeting not found!");
+            return 1;
         }
 
-        $totalSent = 0;
+        $this->info("Processing meeting: {$meeting->id} (Zoom ID: {$meeting->meeting_id})");
 
-        foreach ($meetings as $meeting) {
-            $this->info("📧 Processing meeting: {$meeting->topic}");
-            $sentCount = 0;
+        if ($this->option('add-missing')) {
+            $this->addMissingUsers($meeting, $zoomService);
+        }
 
-            foreach ($meeting->registrants as $registrant) {
-                // Skip if already sent
-                if ($registrant->invitationSent()) {
-                    continue;
-                }
+        if ($this->option('send-emails')) {
+            $this->sendEmails($meeting);
+        }
 
-                // Skip if no user linked (manual emails handled separately)
-                if (!$registrant->user) {
-                    continue;
-                }
+        $this->info("Done!");
+        return 0;
+    }
 
-                try {
-                    $registrant->user->notify(new MeetingInvitationNotification(
-                        $meeting,
-                        $registrant->personalized_join_url
-                    ));
+    private function addMissingUsers($meeting, $zoomService)
+    {
+        $allSubs = ZoomMeeting::getValidSubscribers()->pluck('email')->toArray();
+        $registered = ZoomMeetingRegistrant::where('meeting_id', $meeting->id)->pluck('email')->toArray();
+        $missing = array_diff($allSubs, $registered);
 
-                    $registrant->markInvitationSent();
-                    $sentCount++;
-                    $totalSent++;
-                } catch (\Exception $e) {
-                    Log::error('Failed to send invitation', [
-                        'meeting_id' => $meeting->id,
-                        'user_id' => $registrant->user_id,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
+        $this->info("Found " . count($missing) . " missing users");
+
+        foreach ($missing as $email) {
+            $user = User::where('email', $email)->first();
+            if (!$user) {
+                $this->warn("User not found: {$email}");
+                continue;
             }
 
-            $this->info("✅ Sent {$sentCount} invitations for meeting: {$meeting->topic}");
+            try {
+                $reg = $zoomService->addRegistrant($meeting->meeting_id, [
+                    'email' => $user->email,
+                    'first_name' => $user->first_name ?? explode(' ', $user->name ?? 'User')[0],
+                    'last_name' => $user->last_name ?? ''
+                ]);
+
+                if ($reg) {
+                    ZoomMeetingRegistrant::create([
+                        'meeting_id' => $meeting->id,
+                        'zoom_meeting_id' => $meeting->id,
+                        'email' => $user->email,
+                        'user_id' => $user->id,
+                        'first_name' => $user->first_name ?? explode(' ', $user->name ?? 'User')[0],
+                        'last_name' => $user->last_name ?? '',
+                        'registrant_id' => $reg['registrant_id'] ?? null,
+                        'join_url' => $reg['join_url'] ?? $meeting->join_url,
+                        'status' => 'registered',
+                        'is_auto' => true,
+                        'is_manual' => false,
+                    ]);
+                    $this->info("✓ Added: {$user->email}");
+                } else {
+                    $this->warn("✗ Failed to register: {$email}");
+                }
+            } catch (\Exception $e) {
+                $this->error("✗ Error adding {$email}: " . $e->getMessage());
+            }
+            usleep(100000); // Rate limiting
+        }
+    }
+
+    private function sendEmails($meeting)
+    {
+        $registrants = ZoomMeetingRegistrant::where('meeting_id', $meeting->id)
+            ->whereNull('invitation_sent_at')
+            ->get();
+
+        $this->info("Sending emails to " . $registrants->count() . " registrants");
+
+        $sent = 0;
+        foreach ($registrants as $registrant) {
+            $user = User::where('email', $registrant->email)->first();
+            if (!$user) {
+                $this->warn("User not found for: {$registrant->email}");
+                continue;
+            }
+
+            try {
+                $user->notify(new MeetingInvitationNotification(
+                    $meeting,
+                    $registrant->join_url,
+                    $registrant->first_name
+                ));
+                $registrant->invitation_sent_at = now();
+                $registrant->save();
+                $sent++;
+                $this->info("✓ Sent to: {$user->email}");
+            } catch (\Exception $e) {
+                $this->error("✗ Failed: {$registrant->email} - " . $e->getMessage());
+            }
+            usleep(100000); // Rate limiting
         }
 
-        $this->info("🎯 Total invitations sent: {$totalSent}");
-        Log::info("Meeting invitations sent", ['total' => $totalSent]);
-
-        return Command::SUCCESS;
+        $this->info("Total emails sent: {$sent}");
     }
 }

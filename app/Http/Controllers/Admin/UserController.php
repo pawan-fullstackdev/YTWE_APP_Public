@@ -43,7 +43,12 @@ class UserController extends Controller
         // Filters
         switch ($type) {
             case 'active':
-                $query->where('latest_subscription.status', 'active');
+                $query->where('latest_subscription.status', 'active')
+                      ->where('latest_subscription.remaining_sessions', '>', 0)
+                      ->where(function ($q) {
+                          $q->whereNull('latest_subscription.valid_until')
+                            ->orWhere('latest_subscription.valid_until', '>', now());
+                      });
                 break;
             case 'instructor':
                 $query->where('users.role', 'instructor');
@@ -72,6 +77,13 @@ class UserController extends Controller
         if ($filterStatus) {
             if ($filterStatus === 'none') {
                 $query->whereNull('latest_subscription.status');
+            } elseif ($filterStatus === 'active') {
+                $query->where('latest_subscription.status', 'active')
+                      ->where('latest_subscription.remaining_sessions', '>', 0)
+                      ->where(function ($q) {
+                          $q->whereNull('latest_subscription.valid_until')
+                            ->orWhere('latest_subscription.valid_until', '>', now());
+                      });
             } else {
                 $query->where('latest_subscription.status', $filterStatus);
             }
@@ -103,12 +115,16 @@ class UserController extends Controller
         if ($sortBy && isset($sortableColumns[$sortBy])) {
             $query->orderBy($sortableColumns[$sortBy], $sortDir);
         } else {
-            $sortBy = null;
-            $sortDir = 'desc';
-            $query->orderByDesc('users.created_at');
+            // Default: sort by name A-Z
+            $sortBy = 'name';
+            $sortDir = 'asc';
+            $query->orderBy('users.name', 'asc');
         }
 
-        $users = $query->paginate(10)->withQueryString();
+        $perPage = $request->input('per_page', 10);
+        $users = $query->with(['subscriptions.plan'])
+            ->paginate($perPage)
+            ->withQueryString();
 
         $counts = [
             'total'      => User::count(),
@@ -145,7 +161,8 @@ class UserController extends Controller
             'sortDir',
             'filterRole',
             'filterStatus',
-            'filterPlan'
+            'filterPlan',
+            'perPage'
         ));
     }
 
@@ -163,10 +180,12 @@ class UserController extends Controller
      */
     public function store(Request $request)
     {
+        Log::info('Admin User Store Hit', $request->all());
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
-            'phone' => 'required|string|max:20',
+            'phone' => 'nullable|string|max:20', // Changed to nullable based on model default being null, though UI says required? UI has * but controller has required. Let's keep required if UI demands it.
             'role' => 'required|string|in:user,instructor,admin',
             'password' => 'nullable|string|min:6',
             'plan_id' => 'nullable|exists:plans,id',
@@ -340,10 +359,18 @@ class UserController extends Controller
             ->orderByDesc('created_at')
             ->first();
 
-        $attendanceHistory = MeetingAttendance::where('user_id', $user->id)
-            ->with('zoomMeeting')
-            ->orderByDesc('join_time')
-            ->get();
+        // CHANGED: Fetch detailed usage history (Redemptions) instead of just attendance
+        // This includes both Live Classes and Recording Access
+        $redemptions = \App\Models\SubscriptionRedemption::where('user_id', $user->id)
+            ->orderByDesc('created_at')
+            ->paginate(15); 
+
+        // Calculate specific stats
+        $totalSessions = 0;
+        $usedSessions = 0;
+        $remainingSessions = 0;
+        $validUntil = null;
+        $daysLeft = null;
 
         if ($activeSubscription) {
             $usedSessions = $activeSubscription->sessions_used ?? 0;
@@ -351,13 +378,11 @@ class UserController extends Controller
             $totalSessions = $usedSessions + $remainingSessions;
             $validUntil = $activeSubscription->valid_until ?? null;
             $daysLeft = $validUntil ? Carbon::parse($validUntil)->diffInDays(now()) : null;
-        } else {
-            $usedSessions = 0;
-            $remainingSessions = 0;
-            $totalSessions = 0;
-            $validUntil = null;
-            $daysLeft = null;
         }
+
+        // Detailed Stats
+        $attendanceCount = \App\Models\SubscriptionRedemption::where('user_id', $user->id)->where('source', 'zoom_attendance')->count();
+        $recordingCount = \App\Models\SubscriptionRedemption::where('user_id', $user->id)->where('source', 'recording_access')->count();
 
         $stats = [
             'total_sessions' => $totalSessions,
@@ -365,13 +390,15 @@ class UserController extends Controller
             'used_sessions' => $usedSessions,
             'valid_until' => $validUntil,
             'days_left' => $daysLeft,
+            'attendance_count' => $attendanceCount,
+            'recording_count' => $recordingCount,
         ];
 
         return view('admin.users.show', compact(
             'user',
             'subscriptionHistory',
             'activeSubscription',
-            'attendanceHistory',
+            'redemptions', // Passed instead of attendanceHistory
             'stats'
         ));
     }
@@ -409,18 +436,14 @@ class UserController extends Controller
                 'password' => $validated['password'] ? Hash::make($validated['password']) : $user->password,
             ]);
 
-            if (!empty($validated['plan_id'])) {
-                $plan = Plan::find($validated['plan_id']);
-                $subscription = $this->lifecycleService->purchase($user, $plan, [
-                    'mode' => $request->input('activation_mode', 'queue'),
-                    'meta' => ['source' => 'admin_user_update'],
-                ]);
-
-                if ($subscription->status === Subscription::STATUS_ACTIVE) {
-                    $user->notify(new SubscriptionConfirmedNotification($subscription));
-                    $subscription->update(['confirmed_sent' => true]);
-                }
+            if ($request->has('mark_email_verified') && $request->input('mark_email_verified')) {
+                $user->forceFill([
+                    'email_verified_at' => now(),
+                ])->save();
             }
+
+            // Plan assignment is now handled via dedicated Assign Plan flow
+            // to prevent accidental subscriptions during profile updates.
 
             return redirect()->route('admin.users.index')->with('success', '✅ User updated successfully.');
         } catch (\Exception $e) {

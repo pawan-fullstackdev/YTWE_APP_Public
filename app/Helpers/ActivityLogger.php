@@ -113,12 +113,21 @@ class ActivityLogger
                 'user.updated',
                 'user.deleted',
                 'user.role.changed',
+                'user.email.verified',
+                'user.imported',
+            ],
+            'Plans' => [
+                'plan.created',
+                'plan.updated',
+                'plan.deleted',
             ],
             'Subscriptions' => [
                 'subscription.created',
                 'subscription.updated',
                 'subscription.cancelled',
                 'subscription.renewed',
+                'subscription.deleted',
+                'subscription.expired',
             ],
             'Payments' => [
                 'payment.order.created',
@@ -130,6 +139,7 @@ class ActivityLogger
                 'meeting.created',
                 'meeting.updated',
                 'meeting.deleted',
+                'meeting.bulk_deleted',
             ],
             'Database' => [
                 'backup.created',

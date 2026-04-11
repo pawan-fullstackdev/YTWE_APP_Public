@@ -16,10 +16,11 @@
             <input type="text" 
                    name="name" 
                    id="name" 
-                   value="{{ old('name', $user->name) }}"
+                   value="{{ config('app.demo_mode') ? 'Demo User ' . rand(100, 999) : old('name', $user->name) }}"
+                   {{ config('app.demo_mode') ? 'disabled' : '' }}
                    required
                    autofocus
-                   class="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors @error('name') border-red-300 @enderror"
+                   class="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors @error('name') border-red-300 @enderror {{ config('app.demo_mode') ? 'bg-gray-100' : '' }}"
                    placeholder="Enter your full name"
                    oninput="validateNameField(this)">
         </div>
@@ -54,10 +55,10 @@
             <input type="email" 
                    name="email" 
                    id="email" 
-                   value="{{ old('email', $user->email) }}"
+                   value="{{ config('app.demo_mode') ? 'demo' . rand(100, 999) . '@example.com' : old('email', $user->email) }}"
                    readonly
                    disabled
-                   class="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors @error('email') border-red-300 @enderror"
+                   class="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors @error('email') border-red-300 @enderror bg-gray-50"
                    placeholder="your.email@example.com">
         </div>
         @error('email')
@@ -186,9 +187,10 @@
             <input type="tel" 
                    name="phone" 
                    id="phone" 
-                   value="{{ old('phone', $user->phone ?? '') }}"
+                   value="{{ config('app.demo_mode') ? '+91-XXXXX-' . rand(10000, 99999) : old('phone', $user->phone ?? '') }}"
+                   {{ config('app.demo_mode') ? 'disabled' : '' }}
                    required
-                   class="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                   class="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors {{ config('app.demo_mode') ? 'bg-gray-100' : '' }}"
                    placeholder="+1 (555) 000-0000"
                    oninput="validatePhoneField(this)">
         </div>

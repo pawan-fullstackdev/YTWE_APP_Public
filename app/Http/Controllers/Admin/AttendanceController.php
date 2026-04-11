@@ -53,7 +53,31 @@ class AttendanceController extends Controller
             });
         }
 
-        $attendances = $query->latest('join_time')->paginate(15)->withQueryString();
+        // --- SORTING ---
+        $sortColumn = $request->input('sort', 'user_name');
+        $sortDirection = $request->input('direction', 'asc');
+        if (!in_array($sortDirection, ['asc', 'desc'], true)) {
+            $sortDirection = 'asc';
+        }
+
+        if ($sortColumn === 'user_name') {
+            $query->leftJoin('users', 'meeting_attendances.user_id', '=', 'users.id')
+                  ->orderBy('users.name', $sortDirection)
+                  ->select('meeting_attendances.*');
+        } elseif ($sortColumn === 'join_time') {
+            $query->orderBy('join_time', $sortDirection);
+        } elseif ($sortColumn === 'status') {
+            $query->orderBy('status', $sortDirection);
+        } elseif ($sortColumn === 'duration') {
+            $query->orderBy('duration', $sortDirection);
+        } else {
+            // Default: sort by user name A-Z
+            $query->leftJoin('users', 'meeting_attendances.user_id', '=', 'users.id')
+                  ->orderBy('users.name', 'asc')
+                  ->select('meeting_attendances.*');
+        }
+
+        $attendances = $query->paginate(15)->withQueryString();
 
         // Get data for filters
         $users = User::select('id', 'name', 'email')->orderBy('name')->get();

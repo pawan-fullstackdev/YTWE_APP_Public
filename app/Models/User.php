@@ -32,6 +32,9 @@ class User extends Authenticatable implements MustVerifyEmail
         'bio',
         'website',
         'location',
+        'current_streak',
+        'max_streak',
+        'last_class_attended_at',
     ];
 
     /**
@@ -47,6 +50,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'last_class_attended_at' => 'date',
     ];
 
     /**
@@ -61,6 +65,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'date_of_birth' => null,
         'city' => null,
         'active' => true,
+        'current_streak' => 0,
+        'max_streak' => 0,
     ];
 
     /**
@@ -75,11 +81,49 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Update the user's streak based on new attendance.
+     */
+    public function updateStreak()
+    {
+        $today = now()->startOfDay();
+        
+        // If already attended today, do nothing
+        if ($this->last_class_attended_at && $this->last_class_attended_at->isSameDay($today)) {
+            return;
+        }
+
+        // If attended yesterday, increment streak
+        if ($this->last_class_attended_at && $this->last_class_attended_at->isYesterday()) {
+            $this->current_streak++;
+        } else {
+            // Missed a day or first class -> Reset to 1 (because they attended today)
+            $this->current_streak = 1;
+        }
+
+        // Update Max Streak
+        if ($this->current_streak > $this->max_streak) {
+            $this->max_streak = $this->current_streak;
+        }
+
+        $this->last_class_attended_at = $today;
+        $this->save();
+    }
+
+    /**
      * Check if user is an admin.
      */
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    /**
+     * Check if user requires a subscription to access features.
+     * Admins do not require subscriptions.
+     */
+    public function requiresSubscription(): bool
+    {
+        return !$this->isAdmin();
     }
 
     /**
@@ -131,7 +175,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function subscription()
     {
-        return $this->hasOne(\App\Models\Subscription::class);
+        return $this->hasOne(\App\Models\Subscription::class)->latestOfMany();
     }
 
     public function recordingAccesses()
@@ -145,6 +189,23 @@ class User extends Authenticatable implements MustVerifyEmail
     public function subscriptions()
     {
         return $this->hasMany(\App\Models\Subscription::class);
+    }
+
+    /**
+     * Get the active subscription for deduction.
+     */
+    public function getActiveSubscriptionAttribute()
+    {
+        return $this->subscriptions()
+            ->where('status', 'active')
+            ->where('remaining_sessions', '>', 0)
+            ->where(function ($q) {
+                $q->whereNull('valid_until')
+                  ->orWhereDate('valid_until', '>=', now());
+            })
+            ->orderByDesc('activated_at')
+            ->orderByDesc('created_at')
+            ->first();
     }
     /**
      * Send the password reset notification (custom template).

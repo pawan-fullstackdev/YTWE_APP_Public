@@ -1,4 +1,4 @@
-# 🚀 Quick Deployment Steps for YTWP
+# 🚀 Quick Deployment Steps for Yoga Studio
 
 ## Your Server Details
 - **IP**: 145.79.209.199
@@ -92,7 +92,7 @@ nano .env
 
 **Update these values in .env:**
 ```env
-APP_NAME="Yoga Time With Prachi"
+APP_NAME="Yoga Studio"
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://app.yogatimewithprachi.com

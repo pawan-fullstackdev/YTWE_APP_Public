@@ -106,3 +106,4 @@ class ZoomMeetingRegistrant extends Model
         return $query->where('is_manual', true);
     }
 }
+

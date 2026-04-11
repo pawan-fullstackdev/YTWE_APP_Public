@@ -17,18 +17,39 @@ class Kernel extends ConsoleKernel
     {
         // Meeting invitation & reminder pipeline
         // Send invitations 6 hours before the meeting (checked hourly)
-        $schedule->command('meetings:send-invitations --hours=6')
+        $schedule->call(function () {
+            // Logic to find meetings starting in 6 hours (UTC)
+            $start = \Carbon\Carbon::now('UTC')->addHours(6)->startOfHour();
+            $end = $start->copy()->endOfHour();
+            
+            \Log::info("Scheduler: Checking for meetings between $start an $end");
+            
+            $meetings = \App\Models\ZoomMeeting::whereBetween('start_time', [$start, $end])
+                        ->where('status', '!=', 'cancelled')
+                        ->get();
+
+            foreach ($meetings as $meeting) {
+                \Log::info("Scheduler: Auto-inviting for Meeting " . $meeting->id);
+                \Illuminate\Support\Facades\Artisan::call('meeting:send-invitations', [
+                    'meeting_id' => $meeting->id,
+                    '--add-missing' => true,
+                    '--send-emails' => true
+                ]);
+            }
+        })
+            ->name('meeting_invitations_cron') // Required for withoutOverlapping on closures
             ->hourly()
             ->timezone('Asia/Kolkata')
             ->withoutOverlapping()
             ->appendOutputTo(storage_path('logs/meeting_invitations.log'));
 
         // Send reminders 1 hour before the meeting
-        $schedule->command('meetings:send-reminders --hours=1')
-            ->hourly()
-            ->timezone('Asia/Kolkata')
-            ->withoutOverlapping()
-            ->appendOutputTo(storage_path('logs/meeting_reminders_1h.log'));
+        // DISABLED by user request
+        // $schedule->command('meeting:send-reminders --hours=1')
+        //     ->hourly()
+        //     ->timezone('Asia/Kolkata')
+        //     ->withoutOverlapping()
+        //     ->appendOutputTo(storage_path('logs/meeting_reminders_1h.log'));
 
         // Subscription notifications / lifecycle
         $schedule->command('subscriptions:send-notifications')
@@ -37,11 +58,39 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->appendOutputTo(storage_path('logs/subscription_notifications.log'));
 
+        // Strict Expiry Sweeper - Updates DB status for expired active users
+        $schedule->command('subscriptions:expire-active')
+            ->hourly()
+            ->timezone('Asia/Kolkata')
+            ->withoutOverlapping()
+            ->appendOutputTo(storage_path('logs/subscription_expiry_sweeper.log'));
+
         $schedule->command('subscriptions:activate-queued')
             ->hourly()
             ->timezone('Asia/Kolkata')
             ->withoutOverlapping()
             ->appendOutputTo(storage_path('logs/subscription_activation.log'));
+
+        // Razorpay payment reconciliation (catches missed webhooks)
+        $schedule->command('razorpay:reconcile-orders --minutes=15')
+            ->everyFiveMinutes()
+            ->timezone('Asia/Kolkata')
+            ->withoutOverlapping()
+            ->appendOutputTo(storage_path('logs/razorpay_reconciliation.log'));
+
+        // Handle stuck/timeout payments (authorized but not captured)
+        $schedule->command('razorpay:handle-timeouts --minutes=30')
+            ->everyTenMinutes()
+            ->timezone('Asia/Kolkata')
+            ->withoutOverlapping()
+            ->appendOutputTo(storage_path('logs/payment_timeouts.log'));
+
+        // Expire stale subscription orders (abandoned carts)
+        $schedule->command('subscriptions:expire-stale-orders --hours=48')
+            ->dailyAt('04:00')
+            ->timezone('Asia/Kolkata')
+            ->withoutOverlapping()
+            ->appendOutputTo(storage_path('logs/stale_orders_cleanup.log'));
 
         // Zoom meetings & recordings sync
         $schedule->command('zoom:sync-meetings --type=scheduled --page-size=100 --force')
@@ -77,6 +126,7 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->appendOutputTo(storage_path('logs/zoom_cleanup.log'));
 
+
         // Automated database backup - daily at 1 AM with email notification
         $schedule->command('db:backup --notify')
             ->dailyAt('01:00')
@@ -88,6 +138,19 @@ class Kernel extends ConsoleKernel
             })
             ->onFailure(function () {
                 \Log::error('Database backup failed!');
+            });
+
+        // Automated source code backup - daily at 1:30 AM
+        $schedule->command('code:backup --notify')
+            ->dailyAt('01:30')
+            ->timezone('Asia/Kolkata')
+            ->withoutOverlapping()
+            ->appendOutputTo(storage_path('logs/source_code_backup.log'))
+            ->onSuccess(function () {
+                \Log::info('Source code backup completed successfully');
+            })
+            ->onFailure(function () {
+                \Log::error('Source code backup failed!');
             });
     }
     protected $commands = [
@@ -111,3 +174,4 @@ class Kernel extends ConsoleKernel
         require base_path('routes/console.php');
     }
 }
+

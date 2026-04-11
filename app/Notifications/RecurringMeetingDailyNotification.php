@@ -3,14 +3,11 @@
 namespace App\Notifications;
 
 use App\Models\ZoomMeeting;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class RecurringMeetingDailyNotification extends Notification implements ShouldQueue
+class RecurringMeetingDailyNotification extends Notification
 {
-    use Queueable;
 
     protected $meeting;
     protected $joinUrl;
@@ -47,6 +44,6 @@ class RecurringMeetingDailyNotification extends Notification implements ShouldQu
                 return $mail->line("🔐 **Meeting Password:** {$this->meeting->password}");
             })
             ->line("Let's make today amazing! 🌸")
-            ->salutation("Namaste,\nYoga Time Team");
+            ->salutation("Namaste,\n" . config('app.name') . " Team");
     }
 }

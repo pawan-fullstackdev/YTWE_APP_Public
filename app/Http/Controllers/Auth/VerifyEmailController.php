@@ -7,6 +7,7 @@ use App\Providers\RouteServiceProvider;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\RedirectResponse;
+use App\Helpers\ActivityLogger;
 
 class VerifyEmailController extends Controller
 {
@@ -21,8 +22,20 @@ class VerifyEmailController extends Controller
 
         if ($request->user()->markEmailAsVerified()) {
             event(new Verified($request->user()));
+            
+            // Log email verification
+            ActivityLogger::log(
+                'user.email.verified',
+                'Email verified for user: ' . $request->user()->email,
+                \App\Models\User::class,
+                $request->user()->id,
+                null,
+                ['email' => $request->user()->email],
+                $request->user()
+            );
         }
 
         return redirect()->intended(RouteServiceProvider::HOME.'?verified=1');
     }
 }
+

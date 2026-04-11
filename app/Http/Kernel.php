@@ -77,5 +77,6 @@ class Kernel extends HttpKernel
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'admin' => \App\Http\Middleware\AdminMiddleware::class,
         'subscription.active' => \App\Http\Middleware\EnsureActiveSubscription::class,
+        'concurrent.sessions' => \App\Http\Middleware\LimitConcurrentSessions::class,
     ];
 }

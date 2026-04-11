@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Hash;
 | Web Routes
 |--------------------------------------------------------------------------
 |
-| Full, complete application routes file for your project — includes:
+| Full, complete application routes file for your project ??? includes:
 | - all test/debug routes
 | - zoom debug + test routes
 | - admin group with users, plans, classes, class-schedules, zoom-meetings, enrollments
@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\Hash;
 | Web Routes
 |--------------------------------------------------------------------------
 |
-| Main application routes file for your project — includes:
+| Main application routes file for your project ??? includes:
 | - auth & dashboard routes
 | - user and admin route groups
 | - zoom meetings, subscriptions, attendance, etc.
@@ -51,45 +51,62 @@ Route::get('/', function () {
     return redirect()->route('login');
 });
 
-// Public route to fix storage on first deployment (no auth required)
-Route::get('/setup-storage', function () {
-    $results = [];
+// Remote Cron Trigger (Strictly Silent for cron-job.org)
+Route::get('/system/cron', function () {
+    // 0. Disable Debug Mode
+    config(['app.debug' => false]);
+
+    // 1. Secure Secret Check
+    $secret = config('services.cron.secret') ?? config('app.key');
     
-    // Create required directories
-    $directories = [
-        storage_path('framework/sessions'),
-        storage_path('framework/views'),
-        storage_path('framework/cache'),
-        storage_path('framework/cache/data'),
-        storage_path('logs'),
-        storage_path('app/public'),
-    ];
-    
-    foreach ($directories as $dir) {
-        if (!file_exists($dir)) {
-            mkdir($dir, 0755, true);
-            $results[] = "✅ Created: " . basename(dirname($dir)) . '/' . basename($dir);
-        } else {
-            $results[] = "ℹ️ Already exists: " . basename(dirname($dir)) . '/' . basename($dir);
-        }
+    abort_unless(
+        hash_equals((string)$secret, (string)request('key')),
+        403,
+        'Unauthorized'
+    );
+
+    // 2. Execution Lock (Prevent overlapping runs)
+    if (! cache()->add('cron_lock', true, 300)) {
+        return response('OK', 200);
     }
     
-    // Create storage link
     try {
-        if (!file_exists(public_path('storage'))) {
-            app('files')->link(
-                storage_path('app/public'), public_path('storage')
-            );
-            $results[] = "✅ Storage link created";
-        } else {
-            $results[] = "ℹ️ Storage link already exists";
-        }
-    } catch (\Exception $e) {
-        $results[] = "❌ Storage link error: " . $e->getMessage();
+        // 3. Run Artisan WITHOUT Output
+        \Illuminate\Support\Facades\Artisan::call('automation:run', [], new \Symfony\Component\Console\Output\NullOutput());
+    } finally {
+        // Always release lock
+        cache()->forget('cron_lock');
     }
+
+    return response('OK', 200)->header('Content-Type', 'text/plain');
+
+})->middleware('throttle:cron')->name('system.cron');
+
+// Secure Backup Download Link (Used by email notifications)
+Route::get('/system/backups/download/{filename}/{token}', function ($filename, $token) {
+    // 1. Validate Token (HMAC of filename using APP_KEY)
+    $expectedToken = hash_hmac('sha256', $filename, config('app.key'));
     
-    return '<html><head><title>Storage Setup</title><style>body{font-family:Arial;padding:40px;background:#f5f5f5;}h1{color:#059669;}pre{background:#fff;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);}</style></head><body><h1>🚀 Storage Setup Complete!</h1><pre>' . implode("\n", $results) . '</pre><p><a href="/" style="color:#059669;font-weight:bold;">→ Go to Login Page</a></p></body></html>';
-});
+    abort_unless(hash_equals($expectedToken, $token), 403, 'Invalid or expired download link.');
+
+    $path = storage_path('app/backups/' . $filename);
+
+    if (!file_exists($path)) {
+        abort(404, 'Backup file not found.');
+    }
+
+    return response()->download($path);
+})->name('system.backups.download');
+
+
+// Two Factor Auth Routes
+Route::post('two-factor/verify', [\App\Http\Controllers\Auth\TwoFactorController::class, 'verify'])
+    ->middleware('auth')
+    ->name('two-factor.verify');
+
+Route::post('two-factor/resend', [\App\Http\Controllers\Auth\TwoFactorController::class, 'resend'])
+    ->middleware('auth')
+    ->name('two-factor.resend');
 
 Route::get('/dashboard', function () {
     // Redirect based on user role
@@ -103,7 +120,33 @@ Route::get('/dashboard', function () {
     return redirect()->route('login');
 })->middleware(['auth'])->name('dashboard');
 
-Route::middleware('auth')->group(function () {
+// ========================================
+// SECURE JOIN GATEWAY (Enterprise Security)
+// ========================================
+Route::get('/join/{token}', [\App\Http\Controllers\JoinGatewayController::class, 'handle'])
+    ->middleware(['auth', 'verified'])
+    ->name('meeting.secure-join');
+
+// ========================================
+// ZOOM WEBHOOKS (Public - verified by signature)
+// ========================================
+Route::post('/webhooks/zoom', [\App\Http\Controllers\ZoomWebhookController::class, 'handle'])
+    ->name('webhooks.zoom');
+
+// ========================================
+// SMART JOIN LINKS (For WhatsApp sharing)
+// ========================================
+// Universal link - joins the next upcoming class
+Route::get('/class/join', [\App\Http\Controllers\SmartJoinController::class, 'joinNextClass'])
+    ->middleware(['auth'])
+    ->name('class.join');
+
+// Specific meeting join by ID
+Route::get('/meeting/{meetingId}/join', [\App\Http\Controllers\SmartJoinController::class, 'joinMeeting'])
+    ->middleware(['auth'])
+    ->name('meeting.smart-join');
+
+Route::middleware(['auth', 'concurrent.sessions'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('/profile/photo', [ProfileController::class, 'updatePhoto'])->name('profile.photo');
@@ -163,8 +206,8 @@ Route::middleware('auth')->group(function () {
             ->name('notifications.summary');
     });
 
-    // User recording access routes
-    Route::prefix('user')->name('user.')->group(function () {
+    // User recording access routes - MUST BE AUTHENTICATED
+    Route::prefix('user')->middleware(['auth', 'verified'])->name('user.')->group(function () {
         // New route for dashboard recording access
         Route::post('meetings/{meeting}/recordings/{recording}/request-access', [\App\Http\Controllers\User\RecordingController::class, 'requestAccess'])
             ->name('recordings.request-access');
@@ -183,21 +226,23 @@ Route::middleware('auth')->group(function () {
      */
     Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
         
-        // ✅ Admin Dashboard
+        // ??? Admin Dashboard
         Route::get('/dashboard', [\App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('dashboard');
 
-        // ✅ Reports
+        // ??? Reports
         Route::get('reports', [\App\Http\Controllers\Admin\ReportsController::class, 'index'])->name('reports.index');
         Route::get('reports/subscriptions/export', [\App\Http\Controllers\Admin\ReportsController::class, 'exportSubscriptions'])->name('reports.subscriptions.export');
         Route::get('reports/trials/export', [\App\Http\Controllers\Admin\ReportsController::class, 'exportTrials'])->name('reports.trials.export');
         Route::get('reports/payments/export', [\App\Http\Controllers\Admin\ReportsController::class, 'exportPayments'])->name('reports.payments.export');
+        Route::get('reports/recording-access/export', [\App\Http\Controllers\Admin\ReportsController::class, 'exportRecordingAccess'])->name('reports.recording-access.export');
+        Route::get('reports/meeting-deductions/export', [\App\Http\Controllers\Admin\ReportsController::class, 'exportDeductions'])->name('reports.deductions.export');
         Route::get('reports/meetings/{zoomMeeting}/export', [\App\Http\Controllers\Admin\ReportsController::class, 'exportMeetingAttendance'])->name('reports.meetings.export');
 
-        // ✅ Trial Intakes
+        // ??? Trial Intakes
         Route::get('trial-intakes', [\App\Http\Controllers\Admin\TrialIntakeController::class, 'index'])->name('trial-intakes.index');
         Route::get('trial-intakes/{trialIntake}', [\App\Http\Controllers\Admin\TrialIntakeController::class, 'show'])->name('trial-intakes.show');
 
-        // ✅ Database Backups
+        // ??? Database Backups
         Route::get('backups', [\App\Http\Controllers\Admin\BackupController::class, 'index'])->name('backups.index');
         Route::post('backups/create', [\App\Http\Controllers\Admin\BackupController::class, 'create'])->name('backups.create');
         Route::get('backups/download/{filename}', [\App\Http\Controllers\Admin\BackupController::class, 'download'])->name('backups.download');
@@ -211,54 +256,16 @@ Route::middleware('auth')->group(function () {
             Route::post('/otp/send', [App\Http\Controllers\Admin\ActivityLogOtpController::class, 'sendOtp'])->name('otp.send');
             Route::get('/otp/verify', [App\Http\Controllers\Admin\ActivityLogOtpController::class, 'showVerifyForm'])->name('otp.verify');
             Route::post('/otp/verify', [App\Http\Controllers\Admin\ActivityLogOtpController::class, 'verifyOtp'])->name('otp.verify.post');
-            
-            // Fix Storage (For hosting without shell access)
-            Route::get('/fix-storage', function () {
-                $results = [];
-                
-                // Create required directories
-                $directories = [
-                    storage_path('framework/sessions'),
-                    storage_path('framework/views'),
-                    storage_path('framework/cache'),
-                    storage_path('framework/cache/data'),
-                    storage_path('logs'),
-                    storage_path('app/public'),
-                ];
-                
-                foreach ($directories as $dir) {
-                    if (!file_exists($dir)) {
-                        mkdir($dir, 0755, true);
-                        $results[] = "Created: " . basename($dir);
-                    }
-                }
-                
-                // Create storage link
-                try {
-                    if (!file_exists(public_path('storage'))) {
-                        app('files')->link(
-                            storage_path('app/public'), public_path('storage')
-                        );
-                        $results[] = "Storage link created";
-                    } else {
-                        $results[] = "Storage link already exists";
-                    }
-                } catch (\Exception $e) {
-                    $results[] = "Storage link error: " . $e->getMessage();
-                }
-                
-                return implode('<br>', $results) ?: 'All storage directories already exist!';
-            })->name('fix-storage');
 
             // Main Log View
             Route::get('/', [App\Http\Controllers\Admin\ActivityLogController::class, 'index'])->name('index');
         });
 
-        // ✅ Maintenance utilities (admin-only)
+        // ??? Maintenance utilities (admin-only)
         Route::post('maintenance/clear-cache', [MaintenanceController::class, 'clearCache'])
             ->name('maintenance.clear-cache');
 
-        // ✅ Notifications
+        // ??? Notifications
         Route::prefix('notifications')->name('notifications.')->group(function () {
             Route::get('/', [NotificationController::class, 'index'])->name('index');
             Route::post('/{id}/mark-read', [NotificationController::class, 'markAsRead'])->name('mark-read');
@@ -268,7 +275,7 @@ Route::middleware('auth')->group(function () {
                 ->name('summary');
         });
 
-        // ✅ MOVED INSIDE ADMIN - Zoom Routes (ADMIN ONLY)
+        // ??? MOVED INSIDE ADMIN - Zoom Routes (ADMIN ONLY)
         Route::resource('zoom', ZoomController::class);
         Route::get('zoom/{zoom}/sync', [ZoomController::class, 'syncAttendance'])->name('zoom.sync');
         Route::get('zoom/{zoom}/export', [ZoomController::class, 'exportAttendance'])->name('zoom.export');
@@ -294,6 +301,7 @@ Route::middleware('auth')->group(function () {
 
     // Enhanced Zoom meeting routes - MUST BE BEFORE RESOURCE ROUTE
     Route::post('zoom-meetings/sync', [ZoomMeetingController::class, 'sync'])->name('zoom-meetings.sync');
+    Route::get('zoom-meetings/deduction-report', [ZoomMeetingController::class, 'getDeductionReport'])->name('zoom-meetings.deduction-report');
     Route::get('zoom-meetings-participants', [ZoomMeetingController::class, 'participantsPage'])
         ->name('zoom-meetings.participants');
     Route::get('zoom-meetings-get-participants/{meeting}', [ZoomMeetingController::class, 'getParticipants'])
@@ -317,6 +325,20 @@ Route::middleware('auth')->group(function () {
     Route::delete('zoom-meetings/{zoomMeeting}/recordings/{recordingId}', [ZoomMeetingController::class, 'deleteRecording'])
         ->name('zoom-recordings.destroy');
     
+    // Bulk Delete
+    Route::post('zoom-meetings/bulk-destroy', [ZoomMeetingController::class, 'bulkDestroy'])
+        ->name('zoom-meetings.bulk-destroy');
+
+    // Add Participant (Single) - Custom routes
+    Route::get('zoom-meetings/{zoomMeeting}/add-participant', [ZoomMeetingController::class, 'addParticipant'])
+        ->name('zoom-meetings.add-participant');
+    Route::post('zoom-meetings/{zoomMeeting}/add-participant', [ZoomMeetingController::class, 'storeParticipant'])
+        ->name('zoom-meetings.store-participant');
+
+    // Retry/Sync Invites (for failed or missing participants)
+    Route::post('zoom-meetings/{zoomMeeting}/retry-invites', [ZoomMeetingController::class, 'retryInvites'])
+        ->name('zoom-meetings.retry-invites');
+
     // Zoom meetings resource - MUST BE AFTER CUSTOM ROUTES
     Route::resource('zoom-meetings', ZoomMeetingController::class);
 
@@ -390,4 +412,5 @@ Route::get('/storage/{extra}', function ($extra) {
     }
     abort(404);
 })->where('extra', '.*');
+
 

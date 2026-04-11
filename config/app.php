@@ -17,6 +17,8 @@ return [
 
     'name' => env('APP_NAME', 'YTWP'),
 
+    'demo_mode' => env('DEMO_MODE', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment
