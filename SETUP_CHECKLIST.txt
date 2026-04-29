@@ -1,0 +1,140 @@
+╔══════════════════════════════════════════════════════════════════════╗
+║                  YOGA STUDIO - LARAGON SETUP CHECKLIST              ║
+║                         Quick Reference Guide                        ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+📋 PRE-SETUP
+═══════════════════════════════════════════════════════════════════════
+[ ] Download Laragon Full from: https://laragon.org/download/
+[ ] Install Laragon to C:\laragon
+[ ] Start Laragon (click "Start All")
+[ ] Verify Apache & MySQL are running (green indicators)
+
+
+📁 PROJECT SETUP
+═══════════════════════════════════════════════════════════════════════
+[ ] Copy project from: E:\Yoga time with Enginerds\ytwe
+[ ] Paste to: C:\laragon\www\
+[ ] Rename folder to: yoga-studio
+[ ] Final path: C:\laragon\www\yoga-studio
+
+
+🗄️ DATABASE SETUP
+═══════════════════════════════════════════════════════════════════════
+[ ] Open Laragon → Click "Database" button
+[ ] In HeidiSQL: Right-click → Create new → Database
+[ ] Database name: ytw
+[ ] Charset: utf8mb4
+[ ] Click OK
+
+
+⚙️ CONFIGURATION
+═══════════════════════════════════════════════════════════════════════
+[ ] .env file already configured ✓
+    - DB_DATABASE=ytw
+    - DB_USERNAME=root
+    - DB_PASSWORD=(empty)
+
+
+🔧 TERMINAL COMMANDS
+═══════════════════════════════════════════════════════════════════════
+Open Laragon Terminal and run these commands:
+
+[ ] cd C:\laragon\www\yoga-studio
+[ ] php artisan migrate
+[ ] php artisan storage:link
+[ ] npm run build
+[ ] php artisan db:seed (optional - for demo data)
+
+
+🌐 ACCESS APPLICATION
+═══════════════════════════════════════════════════════════════════════
+[ ] Open browser
+[ ] Visit: http://yoga-studio.test
+    OR: http://localhost/yoga-studio/public
+
+
+👤 CREATE ADMIN USER
+═══════════════════════════════════════════════════════════════════════
+Option 1: Using Seeder
+[ ] php artisan db:seed --class=AdminUserSeeder
+
+Option 2: Manual
+[ ] Register on website
+[ ] Update in database: UPDATE users SET role='admin' WHERE email='your@email.com';
+
+
+✅ VERIFICATION TESTS
+═══════════════════════════════════════════════════════════════════════
+[ ] php artisan --version (should show Laravel 9.x)
+[ ] php artisan migrate:status (should show migrations)
+[ ] php artisan route:list (should show routes)
+[ ] Visit homepage (should load without errors)
+[ ] Login as admin (should access dashboard)
+
+
+🎯 OPTIONAL FEATURES
+═══════════════════════════════════════════════════════════════════════
+[ ] Configure Zoom API (for video meetings)
+[ ] Configure Razorpay (for payments)
+[ ] Setup email SMTP (for notifications)
+[ ] Enable queue worker: php artisan queue:work
+[ ] Enable scheduler: php artisan schedule:work
+
+
+🐛 TROUBLESHOOTING COMMANDS
+═══════════════════════════════════════════════════════════════════════
+If you encounter issues, run:
+
+[ ] php artisan config:clear
+[ ] php artisan cache:clear
+[ ] php artisan view:clear
+[ ] php artisan route:clear
+[ ] php artisan optimize:clear (clears all)
+[ ] composer dump-autoload
+
+
+📊 PROJECT STATISTICS
+═══════════════════════════════════════════════════════════════════════
+✓ Laravel Version: 9.x
+✓ PHP Required: 8.0.2+
+✓ Database: MySQL 8.0+
+✓ Migrations: 80+ files
+✓ Models: 20+ models
+✓ Controllers: 30+ controllers
+✓ Commands: 20+ scheduled tasks
+
+
+🎨 KEY FEATURES
+═══════════════════════════════════════════════════════════════════════
+✓ User Management (Admin, Instructor, Student)
+✓ Zoom Meeting Integration
+✓ Subscription & Payment System
+✓ Class Scheduling & Booking
+✓ Attendance Tracking
+✓ Recording Management
+✓ Email Notifications
+✓ Activity Logging
+✓ Dashboard Analytics
+
+
+⏱️ ESTIMATED TIME
+═══════════════════════════════════════════════════════════════════════
+Laragon Installation:     5 minutes
+Project Setup:            2 minutes
+Database Creation:        1 minute
+Running Commands:         3 minutes
+Testing:                  4 minutes
+─────────────────────────────────────
+TOTAL:                   ~15 minutes
+
+
+📞 SUPPORT
+═══════════════════════════════════════════════════════════════════════
+Email: contact@enginerds.website
+Website: enginerds.in
+
+
+═══════════════════════════════════════════════════════════════════════
+                    Made with ❤️ by EngiNerds
+═══════════════════════════════════════════════════════════════════════

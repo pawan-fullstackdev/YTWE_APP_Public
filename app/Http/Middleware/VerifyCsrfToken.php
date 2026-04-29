@@ -15,5 +15,6 @@ class VerifyCsrfToken extends Middleware
         'webhooks/razorpay',
         'two-factor',
         'two-factor/*',
+        'api/*', // Exclude all API routes from CSRF verification
     ];
 }

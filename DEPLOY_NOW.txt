@@ -1,0 +1,157 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                                                                              ║
+║                    🚀 DEPLOY TO LIVE SERVER - QUICK GUIDE                   ║
+║                                                                              ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+📋 YOUR SERVER DETAILS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Domain:     yoga.enginerds.in
+SSH Host:   145.79.209.199
+SSH Port:   65002
+SSH User:   u757590993
+Directory:  /home/u757590993/domains/enginerds.in/public_html/yoga
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🎯 DEPLOYMENT STEPS (2 COMMANDS)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STEP 1: Deploy to Live Server
+┌────────────────────────────────────────────────────────────────────────────┐
+│                                                                            │
+│   .\deploy-to-live.ps1                                                     │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+This will:
+  ✅ Build frontend assets
+  ✅ Create backup on server
+  ✅ Upload your code changes
+  ✅ Clear and rebuild caches
+  ✅ Test API endpoints
+
+Time: ~5-10 minutes
+
+
+STEP 2: Test API
+┌────────────────────────────────────────────────────────────────────────────┐
+│                                                                            │
+│   .\test-live-api.ps1                                                      │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+This will:
+  ✅ Test all public endpoints
+  ✅ Test authentication
+  ✅ Test protected endpoints
+  ✅ Verify CORS configuration
+
+Time: ~2 minutes
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📱 AFTER DEPLOYMENT - UPDATE MOBILE APP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+OPTION 1: Automated (Recommended)
+┌────────────────────────────────────────────────────────────────────────────┐
+│                                                                            │
+│   .\configure-mobile-app.ps1 -ProductionUrl "https://yoga.enginerds.in/api" -BuildApp │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+
+OPTION 2: Manual
+
+1. Edit file: yoga_studio_app/lib/services/api_service.dart
+
+2. Change this line:
+   FROM: static const String baseUrl = 'http://10.0.2.2/ytwe/public/api';
+   TO:   static const String baseUrl = 'https://yoga.enginerds.in/api';
+
+3. Rebuild app:
+   cd yoga_studio_app
+   flutter clean
+   flutter pub get
+   flutter build apk --release
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔗 YOUR LIVE URLs
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Website:     https://yoga.enginerds.in
+API Base:    https://yoga.enginerds.in/api
+Admin Panel: https://yoga.enginerds.in/admin
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🧪 QUICK API TESTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Test in browser:
+  https://yoga.enginerds.in/api/plans
+
+Test with curl:
+  curl https://yoga.enginerds.in/api/plans
+
+Test with PowerShell:
+  Invoke-RestMethod -Uri "https://yoga.enginerds.in/api/plans"
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ SUCCESS INDICATORS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Your deployment is successful when:
+
+  ✅ deploy-to-live.ps1 completes without errors
+  ✅ test-live-api.ps1 shows all tests passing
+  ✅ https://yoga.enginerds.in/api/plans returns JSON data
+  ✅ Mobile app can login and fetch data
+  ✅ No errors in Laravel logs
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔧 TROUBLESHOOTING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+If deployment fails:
+
+1. Check SSH connection:
+   ssh -p 65002 u757590993@145.79.209.199
+
+2. View Laravel logs:
+   ssh -p 65002 u757590993@145.79.209.199 'tail -f /home/u757590993/domains/enginerds.in/public_html/yoga/storage/logs/laravel.log'
+
+3. Clear caches manually:
+   ssh -p 65002 u757590993@145.79.209.199
+   cd /home/u757590993/domains/enginerds.in/public_html/yoga
+   php artisan config:clear
+   php artisan cache:clear
+   php artisan route:clear
+
+4. Check routes:
+   php artisan route:list | grep api
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📚 DOCUMENTATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+For detailed information, see:
+  • LIVE_DEPLOYMENT_GUIDE.md  - Complete reference
+  • QUICK_REFERENCE.md         - Command reference
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🎉 READY TO DEPLOY!
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Run this command now:
+
+    .\deploy-to-live.ps1
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

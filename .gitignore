@@ -21,3 +21,19 @@ ytwp-deploy.tar.gz
 yoganew.zip
 yoga.tar.gz
 YTWE.png
+
+# Deployment files with sensitive data
+SERVER_CREDENTIALS.md
+deploy_*/
+backup_*.tar.gz
+
+# Mobile app builds
+yoga_studio_app/build/
+yoga_studio_app/.dart_tool/
+yoga_studio_app/.flutter-plugins
+yoga_studio_app/.flutter-plugins-dependencies
+yoga_studio_app/.packages
+yoga_studio_app/pubspec.lock
+
+# API service backups
+yoga_studio_app/lib/services/api_service.dart.backup

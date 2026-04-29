@@ -1,0 +1,413 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    YOGA STUDIO DEPLOYMENT CHECKLIST                          ║
+║                         Print and Check Off!                                 ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+Date: _______________    Deployed By: _______________
+
+═══════════════════════════════════════════════════════════════════════════════
+
+PHASE 1: PREPARATION (15 minutes)
+═══════════════════════════════════════════════════════════════════════════════
+
+[ ] Read START_HERE.md completely
+[ ] Verify SSH access to server works
+    Command: ssh username@yoga.enginerds.in
+    
+[ ] Verify database exists on server
+    Database Name: _______________________
+    
+[ ] Verify SSL certificate is installed
+    Test: https://yoga.enginerds.in (should show secure)
+    
+[ ] Fill out SERVER_CREDENTIALS.md with:
+    [ ] SSH username and password
+    [ ] Server IP/domain
+    [ ] Database credentials
+    [ ] Server file paths
+    [ ] Email SMTP details
+    [ ] Razorpay API keys
+    [ ] Zoom API credentials
+    
+[ ] Update .env.production with real credentials:
+    [ ] APP_URL
+    [ ] DB_DATABASE
+    [ ] DB_USERNAME
+    [ ] DB_PASSWORD
+    [ ] MAIL_* settings
+    [ ] RAZORPAY_KEY
+    [ ] RAZORPAY_SECRET
+    [ ] ZOOM_* credentials
+    
+[ ] Update deploy-windows.ps1 (lines 15-18):
+    [ ] $SERVER_USER
+    [ ] $SERVER_HOST
+    [ ] $SERVER_PATH
+    [ ] $SSH_PORT
+
+═══════════════════════════════════════════════════════════════════════════════
+
+PHASE 2: LOCAL BUILD (5 minutes)
+═══════════════════════════════════════════════════════════════════════════════
+
+[ ] Install npm dependencies
+    Command: npm install
+    
+[ ] Build frontend assets
+    Command: npm run build
+    
+[ ] Verify build folder created
+    Check: public/build/ exists
+    
+[ ] Test local server is working
+    URL: http://127.0.0.1:8000
+
+═══════════════════════════════════════════════════════════════════════════════
+
+PHASE 3: BACKEND DEPLOYMENT (10-15 minutes)
+═══════════════════════════════════════════════════════════════════════════════
+
+[ ] Run deployment script
+    Command: .\deploy-windows.ps1
+    
+[ ] Deployment script completed without errors
+    
+[ ] Verify files uploaded to server
+    SSH and check: ls -la /path/to/project
+    
+[ ] Verify .env file exists on server
+    SSH and check: cat .env | head
+    
+[ ] Verify composer dependencies installed
+    SSH and check: ls -la vendor/
+    
+[ ] Verify database migrations ran
+    SSH and check: php artisan migrate:status
+    
+[ ] Verify caches were built
+    SSH and check: ls -la bootstrap/cache/
+    
+[ ] Verify permissions are correct
+    SSH and check: ls -la storage/
+
+═══════════════════════════════════════════════════════════════════════════════
+
+PHASE 4: API TESTING (5 minutes)
+═══════════════════════════════════════════════════════════════════════════════
+
+[ ] Run automated API tests
+    Command: .\test-api.ps1
+    
+[ ] All tests passed: _____ / _____ tests
+    
+[ ] Test public endpoints manually:
+    [ ] GET /api/plans
+        curl https://yoga.enginerds.in/api/plans
+        
+[ ] Test authentication:
+    [ ] POST /api/login
+        (Use test account)
+        
+[ ] Test protected endpoints:
+    [ ] GET /api/me
+    [ ] GET /api/profile
+    [ ] GET /api/subscription/current
+    [ ] GET /api/meetings/upcoming
+    
+[ ] Verify CORS headers present
+    Check: Access-Control-Allow-Origin header
+    
+[ ] Check Laravel logs for errors
+    SSH: tail -f storage/logs/laravel.log
+
+═══════════════════════════════════════════════════════════════════════════════
+
+PHASE 5: ADMIN PANEL TESTING (5 minutes)
+═══════════════════════════════════════════════════════════════════════════════
+
+[ ] Access admin panel
+    URL: https://yoga.enginerds.in/admin
+    
+[ ] Login with admin credentials
+    Email: _______________________
+    
+[ ] Dashboard loads correctly
+    
+[ ] Test admin features:
+    [ ] View users
+    [ ] View subscriptions
+    [ ] View plans
+    [ ] View meetings
+    [ ] View payments
+    
+[ ] Create test data:
+    [ ] Create test user
+    [ ] Create test plan
+    [ ] Create test meeting
+
+═══════════════════════════════════════════════════════════════════════════════
+
+PHASE 6: MOBILE APP CONFIGURATION (10 minutes)
+═══════════════════════════════════════════════════════════════════════════════
+
+[ ] Configure mobile app for production
+    Command: .\configure-mobile-app.ps1
+    
+[ ] Verify API URL updated
+    Check: yoga_studio_app/lib/services/api_service.dart
+    Should be: https://yoga.enginerds.in/api
+    
+[ ] Build mobile app
+    Command: .\configure-mobile-app.ps1 -BuildApp
+    
+[ ] Build completed successfully
+    
+[ ] APK created
+    Location: yoga_studio_app\build\app\outputs\flutter-apk\app-release.apk
+    
+[ ] App Bundle created (for Play Store)
+    Location: yoga_studio_app\build\app\outputs\bundle\release\app-release.aab
+
+═══════════════════════════════════════════════════════════════════════════════
+
+PHASE 7: MOBILE APP TESTING (15 minutes)
+═══════════════════════════════════════════════════════════════════════════════
+
+[ ] Install APK on test device
+    
+[ ] App opens without crashes
+    
+[ ] Test authentication:
+    [ ] Register new account
+    [ ] Login with existing account
+    [ ] Logout
+    
+[ ] Test main features:
+    [ ] View subscription plans
+    [ ] View plan details
+    [ ] View upcoming meetings
+    [ ] View today's meetings
+    [ ] View past meetings
+    [ ] View attendance records
+    [ ] View profile
+    [ ] Update profile
+    [ ] Upload profile photo
+    
+[ ] Test payment flow:
+    [ ] Select a plan
+    [ ] Create order
+    [ ] Payment gateway opens
+    [ ] (Don't complete payment in test)
+    
+[ ] Test meeting features:
+    [ ] View meeting details
+    [ ] Get join URL
+    [ ] (Don't actually join in test)
+    
+[ ] Check for any errors or crashes
+    
+[ ] Verify data loads from production API
+    (Not from local server)
+
+═══════════════════════════════════════════════════════════════════════════════
+
+PHASE 8: INTEGRATION TESTING (10 minutes)
+═══════════════════════════════════════════════════════════════════════════════
+
+[ ] Test email notifications:
+    [ ] Registration email
+    [ ] Password reset email
+    [ ] Meeting invitation email
+    [ ] Subscription notification email
+    
+[ ] Test payment integration:
+    [ ] Create test order
+    [ ] Razorpay gateway opens
+    [ ] Webhook receives notification
+    [ ] Payment status updates
+    
+[ ] Test Zoom integration:
+    [ ] Create meeting from admin
+    [ ] Meeting appears in Zoom
+    [ ] Join URL works
+    [ ] Meeting password syncs
+    
+[ ] Test file uploads:
+    [ ] Upload profile photo
+    [ ] File saved to storage
+    [ ] File accessible via URL
+
+═══════════════════════════════════════════════════════════════════════════════
+
+PHASE 9: PERFORMANCE & SECURITY (10 minutes)
+═══════════════════════════════════════════════════════════════════════════════
+
+[ ] Verify APP_DEBUG=false in production
+    SSH: cat .env | grep APP_DEBUG
+    
+[ ] Verify HTTPS is working
+    Test: https://yoga.enginerds.in (green lock icon)
+    
+[ ] Check page load times
+    Homepage: _______ seconds
+    API response: _______ ms
+    
+[ ] Verify caches are working
+    SSH: ls -la bootstrap/cache/
+    
+[ ] Check file permissions
+    SSH: ls -la storage/
+    Should be: 755 for directories
+    
+[ ] Verify .env is not web-accessible
+    Test: https://yoga.enginerds.in/.env (should 404)
+    
+[ ] Check for exposed sensitive files
+    [ ] .git/ not accessible
+    [ ] .env not accessible
+    [ ] composer.json not accessible
+    
+[ ] Verify rate limiting works
+    (Make multiple rapid API requests)
+
+═══════════════════════════════════════════════════════════════════════════════
+
+PHASE 10: MONITORING & BACKUP (5 minutes)
+═══════════════════════════════════════════════════════════════════════════════
+
+[ ] Verify backup was created during deployment
+    SSH: ls -la backup_*.tar.gz
+    
+[ ] Set up automated backups
+    [ ] Database backup scheduled
+    [ ] File backup scheduled
+    
+[ ] Configure error monitoring
+    [ ] Laravel logs accessible
+    [ ] Error notifications set up
+    
+[ ] Set up uptime monitoring
+    Service: _______________________
+    
+[ ] Document deployment
+    [ ] Note any issues encountered
+    [ ] Document any custom changes
+    [ ] Update team documentation
+
+═══════════════════════════════════════════════════════════════════════════════
+
+PHASE 11: GO LIVE CHECKLIST
+═══════════════════════════════════════════════════════════════════════════════
+
+[ ] All tests passed
+    
+[ ] No critical errors in logs
+    
+[ ] Performance is acceptable
+    
+[ ] Security checks passed
+    
+[ ] Backup system verified
+    
+[ ] Team notified of deployment
+    
+[ ] Users notified (if needed)
+    
+[ ] Rollback plan documented
+    
+[ ] Support team briefed
+    
+[ ] Monitoring alerts configured
+
+═══════════════════════════════════════════════════════════════════════════════
+
+POST-DEPLOYMENT MONITORING (First 24 Hours)
+═══════════════════════════════════════════════════════════════════════════════
+
+Hour 1:
+[ ] Check error logs
+[ ] Monitor API response times
+[ ] Check user registrations/logins
+
+Hour 4:
+[ ] Check error logs again
+[ ] Verify no performance issues
+[ ] Check database connections
+
+Hour 12:
+[ ] Review all logs
+[ ] Check for any user-reported issues
+[ ] Verify all integrations working
+
+Hour 24:
+[ ] Final log review
+[ ] Performance analysis
+[ ] User feedback review
+[ ] Document any issues
+
+═══════════════════════════════════════════════════════════════════════════════
+
+ISSUES ENCOUNTERED
+═══════════════════════════════════════════════════════════════════════════════
+
+Issue #1: _______________________________________________________________
+
+Resolution: _____________________________________________________________
+
+Issue #2: _______________________________________________________________
+
+Resolution: _____________________________________________________________
+
+Issue #3: _______________________________________________________________
+
+Resolution: _____________________________________________________________
+
+═══════════════════════════════════════════════════════════════════════════════
+
+DEPLOYMENT SUMMARY
+═══════════════════════════════════════════════════════════════════════════════
+
+Deployment Date: _______________
+Deployment Time: _______________
+Deployed By: _______________
+Deployment Duration: _______________
+
+Total Tests Run: _______
+Tests Passed: _______
+Tests Failed: _______
+
+Critical Issues: _______
+Minor Issues: _______
+Issues Resolved: _______
+
+Overall Status: [ ] Success  [ ] Success with Issues  [ ] Failed
+
+═══════════════════════════════════════════════════════════════════════════════
+
+SIGN-OFF
+═══════════════════════════════════════════════════════════════════════════════
+
+Developer: _______________________  Date: _______________
+
+QA Tester: _______________________  Date: _______________
+
+Project Manager: __________________  Date: _______________
+
+═══════════════════════════════════════════════════════════════════════════════
+
+NOTES
+═══════════════════════════════════════════════════════════════════════════════
+
+_____________________________________________________________________________
+
+_____________________________________________________________________________
+
+_____________________________________________________________________________
+
+_____________________________________________________________________________
+
+_____________________________________________________________________________
+
+═══════════════════════════════════════════════════════════════════════════════
+                            END OF CHECKLIST
+═══════════════════════════════════════════════════════════════════════════════

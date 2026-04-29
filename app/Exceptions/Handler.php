@@ -68,6 +68,11 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $e)
     {
+        // Force JSON response for API routes
+        if ($request->is('api/*') || $request->expectsJson()) {
+            return $this->renderApiException($request, $e);
+        }
+
         // Check for Gmail rate limit error
         if ($e instanceof \Symfony\Component\Mailer\Exception\TransportException) {
             $message = $e->getMessage();
@@ -88,6 +93,90 @@ class Handler extends ExceptionHandler
         }
 
         return parent::render($request, $e);
+    }
+
+    /**
+     * Render API exceptions as JSON
+     */
+    protected function renderApiException($request, Throwable $e)
+    {
+        // Authentication Exception
+        if ($e instanceof \Illuminate\Auth\AuthenticationException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated. Please login first.',
+            ], 401);
+        }
+
+        // Authorization Exception
+        if ($e instanceof \Illuminate\Auth\Access\AuthorizationException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have permission to perform this action.',
+            ], 403);
+        }
+
+        // Validation Exception
+        if ($e instanceof \Illuminate\Validation\ValidationException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+
+        // Model Not Found Exception
+        if ($e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Resource not found.',
+            ], 404);
+        }
+
+        // Not Found Exception
+        if ($e instanceof \Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Endpoint not found.',
+            ], 404);
+        }
+
+        // Method Not Allowed Exception
+        if ($e instanceof \Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Method not allowed.',
+            ], 405);
+        }
+
+        // Token Mismatch Exception
+        if ($e instanceof \Illuminate\Session\TokenMismatchException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'CSRF token mismatch.',
+            ], 419);
+        }
+
+        // Generic HTTP Exception
+        if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpException) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage() ?: 'Server error',
+            ], $e->getStatusCode());
+        }
+
+        // Default error response
+        $statusCode = method_exists($e, 'getStatusCode') ? $e->getStatusCode() : 500;
+        
+        return response()->json([
+            'success' => false,
+            'message' => config('app.debug') ? $e->getMessage() : 'Server error. Please try again later.',
+            'error' => config('app.debug') ? [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ] : null,
+        ], $statusCode);
     }
 
     /**

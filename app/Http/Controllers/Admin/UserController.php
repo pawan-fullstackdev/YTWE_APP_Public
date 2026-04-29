@@ -204,8 +204,15 @@ class UserController extends Controller
                 'email_verified_at' => null, // Not verified initially
             ]);
 
+            // Generate verification URL
+            $verificationUrl = \URL::temporarySignedRoute(
+                'verification.verify',
+                now()->addMinutes(60),
+                ['id' => $user->id, 'hash' => sha1($user->email)]
+            );
+
             // Send welcome email with verification link
-            \Mail::to($user->email)->send(new \App\Mail\WelcomeUser($user, $plainPassword));
+            \Mail::to($user->email)->send(new \App\Mail\WelcomeUser($user, $verificationUrl));
 
             // Assign plan (optional)
             if (!empty($validated['plan_id'])) {

@@ -19,105 +19,10 @@
     </div>
 
     @php
-        // Use UTC for database comparisons since start_time is stored in UTC
-        $nowUtc = now()->setTimezone('UTC');
-        $todayUtc = now()->setTimezone('UTC')->startOfDay();
-        
-        // Business Metrics
-        $totalUsers = \App\Models\User::where('role', 'user')->count();
-        $activeSubscriptions = \App\Models\Subscription::where('status', 'active')
-            ->where('valid_until', '>=', now())
-            ->where('remaining_sessions', '>', 0)
-            ->count();
-        
-        // Monthly Revenue (This Month)
-        $monthlyRevenue = \App\Models\Subscription::join('plans', 'subscriptions.plan_id', '=', 'plans.id')
-            ->whereMonth('subscriptions.created_at', now()->month)
-            ->whereYear('subscriptions.created_at', now()->year)
-            ->sum('plans.price');
-            
-        $pendingRequests = \App\Models\PlanRequest::where('status', 'pending')->count();
-        
-        // Zoom Meetings - use UTC for database comparisons
-        $totalMeetings = \App\Models\ZoomMeeting::count();
-        $upcomingMeetings = \App\Models\ZoomMeeting::where('start_time', '>', $nowUtc)->count();
-        $todayMeetings = \App\Models\ZoomMeeting::whereDate('start_time', $todayUtc->toDateString())->count();
-        
-        // Today's Activity
-        $todayAttendance = \App\Models\MeetingAttendance::where('status', 'joined')
-            ->whereDate('join_time', today())
-            ->count();
-            
-        // Expiring Subscriptions (next 7 days)
-        $expiringSoon = \App\Models\Subscription::where('status', 'active')
-            ->where('valid_until', '>', now())
-            ->where('valid_until', '<=', now()->addDays(7))
-            ->count();
-            
-        $unusedSessions = \App\Models\Subscription::where('status', 'active')
-            ->where('valid_until', '<=', now()->addDays(7))
-            ->where('remaining_sessions', '>', 0)
-            ->count();
-        
-        // Attendance Stats
-        $totalAttendance = \App\Models\MeetingAttendance::where('status', 'joined')->count();
-        $thisMonthAttendance = \App\Models\MeetingAttendance::where('status', 'joined')
-            ->whereMonth('join_time', now()->month)
-            ->count();
-        
-        // Chart Data - Last 7 days
-        $last7Days = collect();
-        for($i = 6; $i >= 0; $i--) {
-            $date = now()->subDays($i);
-            $count = \App\Models\MeetingAttendance::where('status', 'joined')
-                ->whereDate('join_time', $date)
-                ->count();
-            $last7Days->push([
-                'date' => $date->format('M d'),
-                'count' => $count
-            ]);
-        }
-        
-        // Chart Data - Last 30 days
-        $last30Days = collect();
-        for($i = 29; $i >= 0; $i--) {
-            $date = now()->subDays($i);
-            $count = \App\Models\MeetingAttendance::where('status', 'joined')
-                ->whereDate('join_time', $date)
-                ->count();
-            $last30Days->push([
-                'date' => $date->format('M d'),
-                'count' => $count
-            ]);
-        }
-        
-        // Chart Data - Last 90 days
-        $last90Days = collect();
-        for($i = 89; $i >= 0; $i--) {
-            $date = now()->subDays($i);
-            $count = \App\Models\MeetingAttendance::where('status', 'joined')
-                ->whereDate('join_time', $date)
-                ->count();
-            $last90Days->push([
-                'date' => $date->format('M d'),
-                'count' => $count
-            ]);
-        }
-        
-        // Recent Meetings with Attendance - use $nowUtc for proper comparison
-        $recentMeetingsWithAttendance = \App\Models\ZoomMeeting::withCount([
-            'attendances as attended_count' => function($q) {
-                $q->where('status', 'joined');
-            }
-        ])
-        ->where('start_time', '<', $nowUtc)
-        ->orderBy('start_time', 'desc')
-        ->take(5)
-        ->get();
-        
-        // System Health Checks
-        $zoomApiStatus = 'connected'; // You can add actual health check logic
-        $emailStatus = 'active';
+        // All variables are passed from DashboardController – no inline queries needed.
+        // System Health placeholders
+        $zoomApiStatus = 'connected';
+        $emailStatus   = 'active';
         $paymentStatus = 'active';
     @endphp
 
@@ -128,7 +33,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-gray-500 text-sm font-medium">Total Users</p>
-                    <p class="text-3xl font-bold text-gray-800 mt-2">{{ $totalUsers }}</p>
+                    <p id="stat-totalUsers" class="text-3xl font-bold text-gray-800 mt-2">{{ $totalUsers }}</p>
                     <p class="text-xs text-green-600 mt-1 flex items-center">
                         <i class="fas fa-arrow-up mr-1"></i> Registered
                     </p>
@@ -144,7 +49,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-gray-500 text-sm font-medium">Active Plans</p>
-                    <p class="text-3xl font-bold text-gray-800 mt-2">{{ $activeSubscriptions }}</p>
+                    <p id="stat-activeSubscriptions" class="text-3xl font-bold text-gray-800 mt-2">{{ $activeSubscriptions }}</p>
                     <p class="text-xs text-gray-400 mt-1">Currently active</p>
                 </div>
                 <div class="bg-green-100 rounded-full p-3">
@@ -158,7 +63,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-gray-500 text-sm font-medium">Revenue</p>
-                    <p class="text-3xl font-bold text-gray-800 mt-2">Rs {{ number_format($monthlyRevenue) }}</p>
+                    <p id="stat-monthlyRevenue" class="text-3xl font-bold text-gray-800 mt-2">Rs {{ number_format($monthlyRevenue) }}</p>
                     <p class="text-xs text-gray-400 mt-1">This month</p>
                 </div>
                 <div class="bg-emerald-100 rounded-full p-3">
@@ -172,7 +77,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-gray-500 text-sm font-medium">Total Meetings</p>
-                    <p class="text-3xl font-bold text-gray-800 mt-2">{{ $totalMeetings }}</p>
+                    <p id="stat-totalMeetings" class="text-3xl font-bold text-gray-800 mt-2">{{ $totalMeetings }}</p>
                     <p class="text-xs text-gray-400 mt-1">All time</p>
                 </div>
                 <div class="bg-purple-100 rounded-full p-3">
@@ -186,7 +91,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-gray-500 text-sm font-medium">Upcoming</p>
-                    <p class="text-3xl font-bold text-gray-800 mt-2">{{ $upcomingMeetings }}</p>
+                    <p id="stat-upcomingMeetings" class="text-3xl font-bold text-gray-800 mt-2">{{ $upcomingMeetings }}</p>
                     <p class="text-xs text-gray-400 mt-1">Scheduled</p>
                 </div>
                 <div class="bg-orange-100 rounded-full p-3">
@@ -262,13 +167,7 @@
                 <a href="{{ route('admin.zoom-meetings.index') }}" class="text-red-500 hover:text-red-600 text-sm font-medium">View All →</a>
             </div>
             <div class="space-y-3">
-                @php
-                    // Use UTC for database comparison (start_time is stored in UTC)
-                    $upcomingZoomMeetings = \App\Models\ZoomMeeting::where('start_time', '>', now()->setTimezone('UTC'))
-                        ->orderBy('start_time')
-                        ->take(4)
-                        ->get();
-                @endphp
+                {{-- $upcomingZoomMeetings is passed from DashboardController --}}
 
                 @forelse($upcomingZoomMeetings as $meeting)
                     <div class="p-4 bg-gradient-to-r from-blue-50 to-white rounded-lg hover:shadow-md transition duration-150 border border-blue-100">
@@ -326,17 +225,17 @@
             <div class="space-y-4">
                 <div class="p-3 bg-blue-50 rounded-lg">
                     <p class="text-xs text-blue-600 font-semibold uppercase mb-1">Meetings</p>
-                    <p class="text-2xl font-bold text-gray-800">{{ $todayMeetings }}</p>
+                    <p id="stat-todayMeetings" class="text-2xl font-bold text-gray-800">{{ $todayMeetings }}</p>
                     <p class="text-xs text-gray-500 mt-1">Scheduled today</p>
                 </div>
                 <div class="p-3 bg-green-50 rounded-lg">
                     <p class="text-xs text-green-600 font-semibold uppercase mb-1">Attendance</p>
-                    <p class="text-2xl font-bold text-gray-800">{{ $todayAttendance }}</p>
+                    <p id="stat-todayAttendance" class="text-2xl font-bold text-gray-800">{{ $todayAttendance }}</p>
                     <p class="text-xs text-gray-500 mt-1">Users attended</p>
                 </div>
                 <div class="p-3 bg-orange-50 rounded-lg">
                     <p class="text-xs text-orange-600 font-semibold uppercase mb-1">Pending</p>
-                    <p class="text-2xl font-bold text-gray-800">{{ $pendingRequests }}</p>
+                    <p id="stat-pendingRequests" class="text-2xl font-bold text-gray-800">{{ $pendingRequests }}</p>
                     <p class="text-xs text-gray-500 mt-1">Plan requests</p>
                 </div>
             </div>
@@ -357,13 +256,7 @@
                 </span>
             </div>
             <div class="space-y-3">
-                @php
-                    $planRequests = \App\Models\PlanRequest::with(['user', 'plan'])
-                        ->where('status', 'pending')
-                        ->orderBy('created_at', 'desc')
-                        ->take(3)
-                        ->get();
-                @endphp
+                {{-- $planRequests is passed from DashboardController --}}
 
                 @forelse($planRequests as $request)
                     <div class="flex items-center justify-between gap-4 p-3 border-l-4 border-orange-500 bg-gray-50 rounded hover:bg-gray-100 transition">
@@ -406,12 +299,7 @@
                 <a href="{{ route('admin.subscriptions.index') }}" class="text-red-500 hover:text-red-600 text-sm font-medium">View All →</a>
             </div>
             <div class="space-y-3">
-                @php
-                    $recentSubscriptions = \App\Models\Subscription::with(['user', 'plan'])
-                        ->orderBy('created_at', 'desc')
-                        ->take(3)
-                        ->get();
-                @endphp
+                {{-- $recentSubscriptions is passed from DashboardController --}}
 
                 @forelse($recentSubscriptions as $subscription)
                     <div class="flex items-center justify-between p-3 border-l-4 border-green-500 bg-gray-50 rounded hover:bg-gray-100 transition">
@@ -1042,7 +930,31 @@
         
         const rejectBtn = document.getElementById('planRequestModalReject');
         if (rejectBtn) rejectBtn.addEventListener('click', () => handlePlanRequest('reject'));
-        
+
+        // ── Auto-refresh dashboard stats every 30 seconds ──────────────────
+        const statsUrl = @json(route('admin.dashboard.stats'));
+
+        function refreshStats() {
+            fetch(statsUrl, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(r => r.ok ? r.json() : Promise.reject())
+                .then(data => {
+                    const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+                    set('stat-totalUsers',          data.totalUsers);
+                    set('stat-activeSubscriptions', data.activeSubscriptions);
+                    set('stat-monthlyRevenue',      'Rs ' + Number(data.monthlyRevenue).toLocaleString('en-IN'));
+                    set('stat-totalMeetings',       data.totalMeetings);
+                    set('stat-upcomingMeetings',    data.upcomingMeetings);
+                    set('stat-todayMeetings',       data.todayMeetings);
+                    set('stat-todayAttendance',     data.todayAttendance);
+                    set('stat-pendingRequests',     data.pendingRequests);
+                })
+                .catch(() => { /* silently ignore network errors */ });
+        }
+
+        // Refresh immediately on load, then every 30 seconds
+        refreshStats();
+        setInterval(refreshStats, 30000);
+
         console.log('Dashboard scripts loaded and listeners attached');
     });
 </script>

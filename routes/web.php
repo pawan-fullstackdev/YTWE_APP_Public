@@ -226,8 +226,9 @@ Route::middleware(['auth', 'concurrent.sessions'])->group(function () {
      */
     Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
         
-        // ??? Admin Dashboard
+        // ── Admin Dashboard
         Route::get('/dashboard', [\App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard/stats', [\App\Http\Controllers\Admin\DashboardController::class, 'stats'])->name('dashboard.stats');
 
         // ??? Reports
         Route::get('reports', [\App\Http\Controllers\Admin\ReportsController::class, 'index'])->name('reports.index');

@@ -1,0 +1,118 @@
+# Laravel
+/node_modules
+/public/build
+/public/hot
+/public/storage
+/storage/*.key
+/vendor
+.env
+.env.*
+!.env.example
+.phpunit.result.cache
+Homestead.json
+Homestead.yaml
+auth.json
+npm-debug.log
+yarn-error.log
+/.fleet
+/.idea
+/.vscode
+
+# Deployment Scripts (SECURITY)
+*.ps1
+*.sh
+deploy*.php
+deploy*/
+*deploy*.ps1
+*deploy*.sh
+SERVER_CREDENTIALS.md
+backup_*.tar.gz
+*.tar.gz
+*.zip
+
+# Test Scripts with Credentials
+test-*.ps1
+test-*.sh
+test_*.php
+check-*.ps1
+debug-*.ps1
+list-*.ps1
+verify-*.ps1
+quick-*.ps1
+simple-*.ps1
+upload-*.ps1
+
+# Configuration Scripts
+configure-*.ps1
+build-*.ps1
+run-*.ps1
+clear-*.php
+
+# Public PHP Scripts (potential security risk)
+public/check-*.php
+public/fix-*.php
+public/run-*.php
+public/test-*.php
+
+# Deployment Packages
+deployment-package-*/
+ytwp-deploy.tar.gz
+yoganew.zip
+yoga.tar.gz
+
+# Documentation with sensitive info
+DEPLOYMENT*.md
+DEPLOYMENT*.txt
+DEPLOY*.md
+DEPLOY*.txt
+SETUP_CHECKLIST.txt
+*CREDENTIALS*.md
+
+# Session Files
+storage/framework/sessions/*
+!storage/framework/sessions/.gitignore
+
+# Build Artifacts
+*.apk
+*.aab
+*.ipa
+
+# Flutter/Dart
+yoga_studio_app/build/
+yoga_studio_app/.dart_tool/
+yoga_studio_app/.flutter-plugins
+yoga_studio_app/.flutter-plugins-dependencies
+yoga_studio_app/.packages
+yoga_studio_app/pubspec.lock
+yoga_studio_app/*.iml
+yoga_studio_app/.metadata
+
+# Backup Files
+*.backup
+*.original
+*.broken_backup
+app/Console/Kernel.php.backup
+app/Jobs/*.backup
+app/Http/Controllers/**/*.backup
+app/Http/Controllers/**/*.original
+app/Http/Controllers/**/*.broken_backup
+
+# API Collections (may contain tokens)
+POSTMAN*.json
+
+# Screenshots/Images (if they contain sensitive data)
+screens/
+YTWE.png
+
+# OS Files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+*.swp
+*.swo
+*~
+.project
+.settings/
+.buildpath
